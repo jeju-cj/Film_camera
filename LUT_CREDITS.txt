@@ -29,8 +29,8 @@ spektrafilm 필름 프로필(Andrea Volpato, https://github.com/andreavolpato/sp
 2.6 변경 (2026-12-21)
 - 올레 산책(10): fujifilm_xtra_400 스캔 방식, 노출 +1.2, 대비 0.8, 청록빛으로 띄운 검정.
 - 신혼여행 1987(11): kodak_gold_200 → kodak_portra_endura 인화 후, 인화지 염료가 바래는 과정(청록 0.55, 자홍 0.85, 노랑 0.95, 옅은 곳 추가 손실)과 노란 얼룩을 더함.
-- 네거티브(13): fujifilm_provia_100f 곡선을 네거티브로 뒤집어(1.2배) 스캔 방식으로 반전, 채널별 대비 다르게.
+- 원도심 골목(13): fujifilm_provia_100f 곡선을 네거티브로 뒤집어(1.2배) 스캔 방식으로 반전, 채널별 대비 다르게.
 
-원도심 극장(12번째 줄)는 spectral_film_lut(Jan Lohse, MIT 라이선스, https://github.com/JanLohse/spectral_film_lut)의
+시청앞 혼술(12번째 줄)는 spectral_film_lut(Jan Lohse, MIT 라이선스, https://github.com/JanLohse/spectral_film_lut)의
 Kodak 5247 II 촬영 필름과 Kodak 5381 상영용 필름 자료로 계산했습니다(자료 파일을 읽어 자체 계산, 프로그램 코드는 쓰지 않음).
 라이선스 전문은 LICENSE-spectral_film_lut.txt에 있습니다.

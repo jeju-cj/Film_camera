@@ -1,14 +1,14 @@
 // WebGL 필름 효과: 색감·입자·빛번짐·비네팅·빛샘·주사선
 const VS='attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
 const FS=`precision highp float;varying vec2 v;
-uniform sampler2D uTex;uniform vec4 uCrop;uniform float uMirror,uAspect,uSeed,uExp,uScan;
+uniform sampler2D uTex;uniform vec4 uCrop;uniform float uMirror,uAspect,uSeed,uExp,uScan,uPix,uBloom,uMix;
 uniform vec3 uBal,uSh,uHi,uBWMix,uLeakCol;uniform float uSat,uCon,uLift,uGain,uGrain,uGSize,uHal,uBW,uVig,uFlash,uSoft,uLeak;uniform vec2 uLeakPos;
 float h(vec2 p){vec3 p3=fract(vec3(p.xyx+uSeed*17.13)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
-vec3 src(vec2 uv){uv=clamp(uv,0.,1.);vec2 q=vec2(uMirror>.5?1.-uv.x:uv.x,uv.y);return texture2D(uTex,uCrop.xy+q*uCrop.zw).rgb;}
+vec3 src(vec2 uv){uv=clamp(uv,0.,1.);if(uPix>0.){vec2 g=vec2(uPix*uAspect,uPix);uv=(floor(uv*g)+.5)/g;}vec2 q=vec2(uMirror>.5?1.-uv.x:uv.x,uv.y);return texture2D(uTex,uCrop.xy+q*uCrop.zw).rgb;}
 float lum(vec3 c){return dot(c,vec3(.299,.587,.114));}
 void main(){
- vec2 uv=v;vec3 c=src(uv);
+ vec2 uv=v;vec3 c=src(uv);vec3 o0=c;
  if(uScan>0.){float o=.004*uScan;c.r=src(uv+vec2(o,0.)).r;c.b=src(uv-vec2(o,0.)).b;}
  vec3 b=vec3(0.);vec3 hv=vec3(0.);
  for(int i=0;i<12;i++){float a=float(i)*.5236+.26;float r=mod(float(i),2.)<.5?.014:.03;vec3 s=src(uv+vec2(cos(a),sin(a)*uAspect)*r);b+=s;hv+=max(s-.72,0.);}
@@ -22,6 +22,7 @@ void main(){
  l=lum(c);c+=uSh*(1.-l)*(1.-l)+uHi*l*l;
  c=uLift+c*(uGain-uLift);
  c+=lum(hv)*uHal*vec3(1.6,.55,.25);
+ c=1.-(1.-clamp(c,0.,1.))*(1.-b*uBloom);
  c*=1.+uFlash*(.5-d);
  c*=1.-uVig*smoothstep(.3,1.05,d);
  float ld=length((uv-uLeakPos)*vec2(uAspect,1.));float lx=(uv.x-uLeakPos.x)*5.;
@@ -31,7 +32,7 @@ void main(){
  l=lum(clamp(c,0.,1.));
  vec2 gp=uv*vec2(uAspect,1.)*uGSize;float n=(vn(gp)+.5*vn(gp*2.3+7.1))/1.5-.5;
  c+=n*uGrain*2.*(.4+2.4*l*(1.-l));
- gl_FragColor=vec4(clamp(c,0.,1.),1.);
+ gl_FragColor=vec4(mix(o0,clamp(c,0.,1.),uMix),1.);
 }`;
 function renderer(cv){
  const gl=cv.getContext('webgl',{preserveDrawingBuffer:true,antialias:false});
@@ -59,6 +60,6 @@ function renderer(cv){
 }
 function uni(c,seed,leakPos,o){
  const f=FILM[c.f];o=o||{};
- return {uBal:f.bal,uSat:f.sat*(c.sat||1),uCon:f.con,uLift:f.lift+(c.fade||0),uGain:f.gain,uSh:f.sh,uHi:f.hi,uGrain:f.grain*(c.grain||1),uGSize:f.gs,uHal:f.hal,uBW:f.bw?1:0,uBWMix:f.mix||[.3,.59,.11],
-  uVig:c.vig,uFlash:c.flash+(o.flash?.35:0),uSoft:c.soft,uLeak:o.leak?(c.leak||.3):0,uLeakPos:leakPos,uLeakCol:[1,.42,.12],uSeed:seed,uMirror:o.mirror?1:0,uExp:Math.pow(2,(o.exp||0)*.6)*(o.flash?1.08:1),uScan:c.scan||0};
+ return {uBal:f.bal,uSat:f.sat*(c.sat||1),uCon:f.con,uLift:f.lift+(c.fade||0),uGain:f.gain,uSh:f.sh,uHi:f.hi,uGrain:f.grain*(c.grain||1)*(o.grainK==null?1:o.grainK),uGSize:f.gs,uHal:f.hal,uBW:f.bw?1:0,uBWMix:f.mix||[.3,.59,.11],
+  uVig:c.vig,uFlash:c.flash+(o.flash?.35:0),uSoft:c.soft,uLeak:o.leak?(c.leak||.3):0,uLeakPos:leakPos,uLeakCol:[1,.42,.12],uSeed:seed,uMirror:o.mirror?1:0,uExp:Math.pow(2,(o.exp||0)*.6)*(o.flash?1.08:1),uScan:c.scan||0,uPix:c.pix||0,uBloom:c.bloom||0,uMix:o.mix==null?1:o.mix};
 }

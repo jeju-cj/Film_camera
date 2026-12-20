@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Base64;
+import android.view.HapticFeedbackConstants;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -121,6 +122,16 @@ public class MainActivity extends Activity {
 
     /** 웹앱에서 부르는 기능: 사진·동영상을 사진첩에 저장 */
     class Bridge {
+        @JavascriptInterface
+        public void haptic(String kind) {
+            runOnUiThread(() -> {
+                int k = HapticFeedbackConstants.KEYBOARD_TAP;
+                if ("tick".equals(kind)) k = HapticFeedbackConstants.CLOCK_TICK;
+                else if ("confirm".equals(kind)) k = Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.LONG_PRESS;
+                web.performHapticFeedback(k);
+            });
+        }
+
         @JavascriptInterface
         public void saveFile(String dataUrl, String name, String mime, boolean quiet) {
             try {

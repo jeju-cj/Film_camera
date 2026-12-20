@@ -1,6 +1,6 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 내 사진
 {
-const VERSION = '2.6.9';
+const VERSION = '2.6.10';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
@@ -469,4 +469,11 @@ window.__appBack = () => {
   const saved = await dbAll(); saved.sort((a,b) => b.t-a.t).forEach(s => S.shots.push({...s,url:URL.createObjectURL(s.blob)})); setThumb();
 })();
 if ('serviceWorker' in navigator && location.protocol==='https:' && !location.hostname.includes('claude')) navigator.serviceWorker.register('sw.js').catch(() => {});
+// 새 버전이 올라오면 앱을 다시 열거나 돌아왔을 때 저절로 새로 불러와요(촬영·녹화 중에는 건너뜀).
+async function checkUpdate(){
+  if (location.protocol!=='https:' || S.rec) return;
+  try { const r = await fetch('version.json?t='+Date.now(), {cache:'no-store'}); if (!r.ok) return; const j = await r.json();
+    if (j.v && j.v !== VERSION && sessionStorage.getItem('upd') !== j.v){ sessionStorage.setItem('upd', j.v); location.reload(); } } catch(e) {}
+}
+checkUpdate(); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 }

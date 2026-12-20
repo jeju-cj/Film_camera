@@ -104,9 +104,9 @@ input{font:inherit}
 @keyframes swap{0%{transform:rotateY(90deg) scale(.8)}100%{transform:none}}
 
 /* 아래에서 올라오는 카드 화면 */
-#deck{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 12px);bottom:0;background:#0d0d0f;border-radius:22px 22px 0 0;transform:translateY(105%);transition:transform .55s var(--sp);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 -10px 40px rgba(0,0,0,.6);z-index:5}
-#deck.on{transform:none}
-#deck.drag{transition:none}
+#deck{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 12px);bottom:0;background:#0d0d0f;border-radius:22px 22px 0 0;transform:translateY(105%);visibility:hidden;transition:transform .55s var(--sp),visibility 0s .55s;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 -10px 40px rgba(0,0,0,.6);z-index:5}
+#deck.on{transform:none;visibility:visible;transition:transform .55s var(--sp),visibility 0s 0s}
+#deck.drag{transition:none;visibility:visible}
 .grab{height:22px;flex:none;display:grid;place-items:center;touch-action:none;cursor:grab}
 .grab i{width:38px;height:5px;border-radius:3px;background:rgba(255,255,255,.28)}
 .tabs{position:relative;flex:1}
@@ -205,9 +205,9 @@ h2.t{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:6px 0 2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* 카메라 상세 화면: 오른쪽에서 밀려 들어오는 전체 화면 */
-#det{position:fixed;inset:0;z-index:25;background:#0a0908;transform:translateX(100%);transition:transform .5s var(--sp);display:flex;flex-direction:column;max-width:560px;margin:0 auto;box-shadow:-20px 0 40px rgba(0,0,0,.5)}
-#det.on{transform:none}
-#det.drag{transition:none}
+#det{position:fixed;inset:0;z-index:25;background:#0a0908;transform:translateX(100vw);visibility:hidden;pointer-events:none;transition:transform .5s var(--sp),visibility 0s .5s;display:flex;flex-direction:column;max-width:560px;margin:0 auto;box-shadow:-20px 0 40px rgba(0,0,0,.5)}
+#det.on{transform:none;visibility:visible;pointer-events:auto;transition:transform .5s var(--sp),visibility 0s 0s}
+#det.drag{transition:none;visibility:visible;pointer-events:auto}
 #detBack{position:absolute;left:14px;top:calc(14px + env(safe-area-inset-top));z-index:3;width:42px;height:42px;border-radius:50%;background:rgba(0,0,0,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:grid;place-items:center}
 #detBack svg{width:22px;height:22px}
 .dscroll{flex:1;overflow-y:auto;overscroll-behavior:contain;padding-bottom:110px}

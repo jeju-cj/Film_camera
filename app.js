@@ -1,6 +1,6 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 내 사진
 {
-const VERSION = '2.6.7';
+const VERSION = '2.6.8';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
@@ -428,7 +428,11 @@ $('pDay').onclick = () => { if (S.pScene==='day') return; heroFade(); S.pScene='
 $('pNight').onclick = () => { if (S.pScene==='night') return; heroFade(); S.pScene='night'; renderCams(); };
 $('pFile').onchange = e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) readFile(f, c => { heroFade(); S.pImg = c; S.pScene = 'mine'; renderCams(); }); };
 const hold = v => () => { if (S.hold===v) return; S.hold = v; renderPick(); };
-$('hold').addEventListener('pointerdown', hold(true)); ['pointerup','pointerleave','pointercancel'].forEach(t => $('hold').addEventListener(t, hold(false)));
+// 사진을 누르고 있는 동안 원본을 보여 줘요(손을 떼면 필터로 돌아가요).
+const pc = $('pc');
+pc.addEventListener('pointerdown', e => { if (e.button > 0) return; hold(true)(); });
+['pointerup','pointerleave','pointercancel'].forEach(t => pc.addEventListener(t, hold(false)));
+pc.addEventListener('contextmenu', e => e.preventDefault());
 $('pMore').onclick = () => openDetail(S.cam);
 $('dtGo').onclick = () => { pickCam(dtIdx); closeDetail(); closeDeck(); };
 $('aFile').onchange = e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; readFile(f, async c => { try{ await develop(c,c.width,c.height,1); haptic('confirm'); setTab('my'); openView(0); }catch(err){ toast('필터를 입히지 못했어요'); } }); };

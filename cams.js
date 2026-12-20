@@ -29,7 +29,7 @@ const CAMS=[
  {id:'snap',tag:'travel snap',theme:'빈티지',n:'여행 똑딱이',sp:'자동 필름 카메라 · 밝은 노출',mood:'주머니에서 꺼내 대충 찍어도 여행 같은 한 장.',
   desc:'싼 컬러 필름을 밝게 찍어 스캔한 느낌이에요. 검정이 청록빛으로 뿌옇게 뜨고 대비는 순해요. 모서리는 어둡고 살짝 흐려서 작은 자동 카메라로 찍은 것 같아요. 실내에서는 노랗게 따뜻해져요.',best:'여행 · 산책 · 일상',
   ic:['comp','#d9d4c8','#7b8a8f'],f:'classic',a:2/3,vig:.3,flash:0,soft:.1,leak:.2,date:true,border:'none',
-  look:{row:10,soft:.006,glow:[.7,.12,.012],hal:[.85,.12,.003],vig:.45,grain:[.036,900,.1]},bars:{warm:.45,sat:.35,con:.2,grain:.5,glow:.35,vig:.6,flash:0}},
+  look:{row:10,soft:.0025,glow:[.7,.12,.012],hal:[.85,.12,.003],vig:.45,grain:[.036,900,.1]},bars:{warm:.45,sat:.35,con:.2,grain:.5,glow:.35,vig:.6,flash:0}},
  {id:'faded70',tag:'old album',theme:'빈티지',n:'바랜 앨범',sp:'오래된 컬러 인화지',mood:'엄마 앨범 비닐 속에서 꺼낸 그 시절 사진.',
   desc:'오래된 컬러 인화지는 청록 염료가 먼저 빠져서 붉게 바래고, 밝은 곳은 누렇게 떠요. 그렇게 바래는 과정을 계산했어요. 가족 모임과 인물 사진이 특히 잘 어울려요.',best:'가족 · 인물 · 기념일',
   ic:['range','#b0703f','#e6d8bf'],f:'warm',a:2/3,vig:.2,flash:0,soft:.06,leak:0,date:true,border:'none',

@@ -26,12 +26,14 @@ const FILM={
 };
 const THEMES=['Y2K 디카','필름 감성','무드','흑백·세피아','기본'];
 const CAMS=[
- {id:'digi03',tag:'ccd flash',night:1,theme:'Y2K 디카',n:'디카 2003',sp:'CCD 디카 · 정면 플래시',mood:'엄마 디카 몰래 들고 간 수학여행 날.',
-  desc:'정면 플래시에 하이라이트가 살짝 날아가고, 빨강은 따뜻하게 파랑은 청록으로 틀어져요. 조금 거친 화질과 주황 날짜까지 그 시절 디카 그대로예요.',best:'친구 · 셀카 · 밤 모임',
-  ic:['comp','#c9ccd1','#8d939b'],f:'digi',a:3/4,vig:.25,flash:.45,soft:.12,leak:0,date:true,border:'none',pix:520,lcd:'digi'},
+ {id:'digi03',tag:'ccd flash',night:1,theme:'Y2K 디카',n:'디카 2003',sp:'CCD 디카 · 바삭한 화질',mood:'엄마 디카 몰래 들고 간 수학여행 날.',
+  desc:'밝고 살짝 차가운 색에 흰 부분은 시원하게 날아가고, 하늘과 초록은 진하게 나와요. 살짝 바삭한 화질과 어두운 곳의 자글자글함, 주황 날짜까지 그 시절 디카 그대로예요.',best:'친구 · 셀카 · 밤 모임',
+  ic:['comp','#c9ccd1','#8d939b'],f:'digi',a:3/4,vig:.25,flash:.45,soft:.12,leak:0,date:true,border:'none',pix:520,lcd:'digi',
+  look:{row:1,low:1,sharp:[1.2,1.2],vig:.06,grain:[.01,625,.25],cn:[.035,420]},bars:{warm:.25,sat:.75,con:.7,grain:.2,glow:0,vig:.1,flash:0}},
  {id:'flash',tag:'night flash',night:1,theme:'Y2K 디카',n:'밤 플래시',sp:'직광 플래시 · 진한 대비',mood:'어두운 데서 팡! 얼굴은 환하게, 배경은 까맣게.',
   desc:'플래시가 정면으로 터진 것처럼 사람은 밝게 뜨고 뒤는 어둡게 떨어져요. 식당, 파티, 밤 산책에서 찍으면 제일 잘 살아요.',best:'밤 · 파티 · 식당',
-  ic:['comp','#1d1d20','#3a3a40'],f:'flashn',a:3/4,vig:.75,flash:.85,soft:.08,leak:0,date:true,border:'none'},
+  ic:['comp','#1d1d20','#3a3a40'],f:'flashn',a:3/4,vig:.75,flash:.85,soft:.08,leak:0,date:true,border:'none',
+  look:{row:2,flash:{amb:.42,pw:.75,tint:[.96,1,1.06]},hal:[.85,.3,.0025],vig:.25,sharp:[.25,1],grain:[.022,833,.1]},bars:{warm:.45,sat:.6,con:.85,grain:.35,glow:.35,vig:.45,flash:.9}},
  {id:'home',tag:'home tape',night:1,theme:'Y2K 디카',n:'홈비디오',sp:'캠코더 · REC 화면',mood:'가족 여행 비디오테이프를 다시 튼 느낌.',
   desc:'뭉개진 화질, 번지는 색, 가로줄 주사선에 REC 표시까지. 사진도 동영상도 캠코더 화면처럼 남아요.',best:'여행 · 일상 · 동영상',
   ic:['camc','#c9c9c6','#8f8f8c'],f:'vhs',a:3/4,vig:.3,flash:0,soft:.25,leak:0,date:true,ds:'tape',border:'none',scan:1,pix:300,grain:1.1,lcd:'rec'},
@@ -39,11 +41,13 @@ const CAMS=[
   desc:'검은 부분이 살짝 떠 있고 전체에 분홍빛이 돌아요. 정사각 사진이라 그때 SNS 피드처럼 보여요.',best:'카페 · 음식 · 셀카',
   ic:['phone','#f0e6e4','#d9b8b3'],f:'insta16',a:1,vig:.15,flash:0,soft:.05,leak:0,date:false,border:'none'},
  {id:'tangerine',tag:'warm portrait',theme:'필름 감성',n:'귤빛 필름',sp:'따뜻한 인물 필름 · 35mm',mood:'피부는 따뜻하게, 빛은 부드럽게.',
-  desc:'노을빛이 귤껍질처럼 번지고 피부가 곱게 나와요. 대비가 순해서 어디서 찍어도 실패가 적은 기본 필름이에요.',best:'인물 · 여행 · 노을',
-  ic:['range','#c4673a','#dcd8d1'],f:'warm',a:2/3,vig:.3,flash:0,soft:.08,leak:.15,date:true,border:'none'},
+  desc:'햇빛이 귤빛으로 따뜻해지고 피부는 밝고 발그레하게 나와요. 검은 곳은 살짝 떠 있고 밝은 곳은 부드럽게 눌려서, 어디서 찍어도 실패가 적은 기본 필름이에요.',best:'인물 · 여행 · 노을',
+  ic:['range','#c4673a','#dcd8d1'],f:'warm',a:2/3,vig:.3,flash:0,soft:.08,leak:.15,date:true,border:'none',
+  look:{row:0,vig:.16,hal:[.82,.22,.003],grain:[.03,952,.08]},bars:{warm:.7,sat:.5,con:.35,grain:.45,glow:.25,vig:.25,flash:0}},
  {id:'summer',tag:'summer break',theme:'필름 감성',n:'여름방학',sp:'청량 필름 · 밝은 노출',mood:'하늘은 민트, 햇빛은 하얗게 날린 영화 속 여름.',
-  desc:'밝게 찍혀 공기가 가볍고, 그늘은 민트빛으로 시원해요. 바다, 하늘, 초록이 많은 곳에서 특히 예뻐요.',best:'바다 · 하늘 · 여행',
-  ic:['disp','#e7f2ee','#79c2b0'],f:'summerjp',a:2/3,vig:.1,flash:0,soft:.1,leak:.25,date:true,border:'none'},
+  desc:'밝게 찍혀 공기가 가볍고, 그늘은 민트빛으로 시원해요. 초록은 청록 쪽으로 차분해지고 바다는 맑게 남아요. 바다, 하늘, 초록이 많은 곳에서 특히 예뻐요.',best:'바다 · 하늘 · 여행',
+  ic:['disp','#e7f2ee','#79c2b0'],f:'summerjp',a:2/3,vig:.1,flash:0,soft:.1,leak:.25,date:true,border:'none',
+  look:{row:3,hal:[.8,.18,.003],glow:[.7,.12,.012],vig:.05,grain:[.026,1000,.08]},bars:{warm:.3,sat:.35,con:.15,grain:.4,glow:.4,vig:.05,flash:0}},
  {id:'once',tag:'single use',theme:'필름 감성',n:'일회용 27컷',sp:'일회용 카메라 · 빛샘',mood:'빛샘에 주황 날짜, 뭐가 찍혔을지 모르는 설렘.',
   desc:'가장자리가 흐리고 어둡고, 찍을 때마다 빛샘이 다르게 들어가요. 노란 햇살 톤에 입자가 굵게 보여요.',best:'여행 · 축제 · 친구',
   ic:['disp','#f2c21b','#2f5fa8'],f:'gold',a:2/3,vig:.55,flash:.35,soft:.38,leak:.45,date:true,border:'none',grain:1.3},
@@ -61,7 +65,8 @@ const CAMS=[
   ic:['slr','#1f1f22','#d6d3cd'],f:'cine',a:2/3,vig:.3,flash:0,soft:.15,leak:0,date:false,border:'none'},
  {id:'studio',tag:'photo studio',theme:'흑백·세피아',n:'흑백 사진관',sp:'밝은 흑백 · 사진관 조명',mood:'사진관 조명 아래 선 것처럼, 밝고 부드러운 흑백.',
   desc:'밝은 쪽을 깨끗하게 띄운 흑백이라 얼굴이 맑게 나와요. 4컷 모드와 함께 쓰면 사진관에서 찍은 것 같아요.',best:'인물 · 4컷 · 커플',
-  ic:['box','#2a2a2c','#b8b8b8'],f:'studio',a:3/4,vig:.25,flash:.2,soft:.1,leak:0,date:false,border:'white'},
+  ic:['box','#2a2a2c','#b8b8b8'],f:'studio',a:3/4,vig:.25,flash:.2,soft:.1,leak:0,date:false,border:'white',
+  look:{row:4,glow:[.72,.1,.01],vig:.12,grain:[.02,769,0]},bars:{bw:1,con:.55,grain:.3,glow:.25,vig:.2,flash:0}},
  {id:'classic',tag:'day classic',theme:'필름 감성',n:'산책 필름',sp:'자연스러운 35mm',mood:'특별할 것 없는 오후가 제일 오래 남는다.',
   desc:'색을 과하게 바꾸지 않고 필름 입자와 부드러운 대비만 더해요. 동네 산책, 카페, 출근길처럼 평범한 낮에 제일 잘 어울려요.',best:'산책 · 일상 · 낮',
   ic:['range','#2b2b2d','#d4d1cb'],f:'classic',a:2/3,vig:.2,flash:0,soft:.05,leak:.05,date:false,border:'none'},
@@ -102,4 +107,7 @@ function camSVG(ic){
  return `<svg viewBox="0 0 120 84" aria-hidden="true">${DEFS}${P[t]}</svg>`;
 }
 
-CAMS.sort((a,b)=>THEMES.indexOf(a.theme)-THEMES.indexOf(b.theme));
+// 2.3: 새 색표로 다시 만든 5종만 보여 줘요. 나머지 카메라는 다시 만들 때까지 목록에서만 빼 둬요(설정값은 그대로 남김).
+const ACTIVE=['digi03','flash','tangerine','summer','studio'];
+for(let i=CAMS.length-1;i>=0;i--) if(!ACTIVE.includes(CAMS[i].id)) CAMS.splice(i,1);
+CAMS.sort((a,b)=>ACTIVE.indexOf(a.id)-ACTIVE.indexOf(b.id));

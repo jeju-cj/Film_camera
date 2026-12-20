@@ -1,6 +1,6 @@
 // 필름 카메라 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 내 사진
 {
-const VERSION = '2.2.0';
+const VERSION = '2.3.0';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
@@ -64,7 +64,7 @@ function fit(){
   const fr = $('frame'); fr.className = b==='none' ? '' : b;
   fr.style.padding = `${p.t*w}px ${p.r*w}px ${p.b*w}px ${p.l*w}px`;
   const vf = $('vf'); vf.style.width = w+'px'; vf.style.height = h+'px';
-  const dpr = Math.min(2, devicePixelRatio||1), k = Math.min(dpr, 1400/Math.max(w,h)); VW = Math.round(w*k); VH = Math.round(h*k);
+  const dpr = Math.min(2, devicePixelRatio||1), k = Math.min(dpr, 1100/Math.max(w,h)); VW = Math.round(w*k); VH = Math.round(h*k);
   [['--hw',.05],['--ho',.035],['--h1',.035],['--h2',.085],['--h3',.12]].forEach(([n,f]) => fr.style.setProperty(n, w*f+'px'));
   const inset = `${p.t*w}px ${p.r*w}px ${p.b*w}px ${p.l*w}px`;
   const brk = fr.querySelector('.brk'); brk.style.inset = inset; brk.classList.toggle('off', !S.brk);
@@ -170,6 +170,7 @@ function renderRaw(el, sw, sh, zoom, a, L){
 }
 async function font(f){ try{ await document.fonts.load(f) }catch(e){} }
 async function develop(el, sw, sh, zoom){
+  try{ await LUT_READY }catch(e){}
   const c = C(), L = Math.min(2400, Math.max(sw,sh)), raw = renderRaw(el,sw,sh,zoom,c.a,L), w = raw.width, h = raw.height;
   const b = border(), p = BP[b], W = Math.round(w*(1+p.l+p.r)), H = Math.round(h+w*(p.t+p.b)), o = mk(W,H), x = o.getContext('2d');
   if (b==='film'){ x.fillStyle='#0d0c0b'; x.fillRect(0,0,W,H); x.fillStyle='#cfc9bc'; const hw=w*.05, gap=w*.12;
@@ -308,7 +309,7 @@ function setTab(t){
 
 function renderDrop(){
   let k = 0;
-  $('dl').innerHTML = THEMES.map(th => `<div class="mon">${th}</div>` + CAMS.filter(c => c.theme===th).map(c =>
+  $('dl').innerHTML = THEMES.filter(th => CAMS.some(c => c.theme===th)).map(th => `<div class="mon">${th}</div>` + CAMS.filter(c => c.theme===th).map(c =>
     `<button class="dr in" style="animation-delay:${(k++)*35}ms" data-id="${c.id}">${camSVG(c.ic)}<div><b>${c.n}</b><span>${c.mood}</span><em>${c.sp}</em></div></button>`).join('')).join('');
 }
 let pSeed = Math.random()*100;
@@ -351,7 +352,9 @@ function openDetail(i){
   const tg = [c.a===1?'정사각':c.a===3/4?'3:4':'2:3', {film:'필름 테두리',instant:'흰 테두리',white:'흰 여백',none:'테두리 없음'}[c.border], c.date?(c.ds==='tape'?'테이프 시간 표시':'주황 날짜 각인'):'각인 없음'];
   if (c.lcd) tg.push('디카 화면 표시'); if (c.cap) tg.push('손글씨 문구'); tg.push('어울리는 곳 · '+c.best);
   $('dTags').innerHTML = tg.map(t => `<span></span>`).join(''); [...$('dTags').children].forEach((e,k) => e.textContent = tg[k]);
-  $('dBars').innerHTML = `${f.bw?'<span>색</span><span>흑백</span>':bar('따뜻함',(f.bal[0]-f.bal[2]+.2)/.45)+bar('채도',(f.sat*(c.sat||1)-.6)/.9)}${bar('대비',(f.con+.2)/.8)}${bar('입자',f.grain*(c.grain||1)/.14)}${bar('빛번짐',Math.max(f.hal,c.bloom||0))}${bar('비네팅',c.vig)}${bar('플래시',c.flash/.85)}${bar('빛샘',c.leak/.6)}`;
+  const B = c.bars;
+  $('dBars').innerHTML = B ? `${B.bw?'<span>색</span><span>흑백</span>':bar('따뜻함',B.warm)+bar('채도',B.sat)}${bar('대비',B.con)}${bar('입자',B.grain)}${bar('빛번짐',B.glow)}${bar('비네팅',B.vig)}${bar('플래시',B.flash)}${bar('빛샘',c.leak/.6)}`
+    : `${f.bw?'<span>색</span><span>흑백</span>':bar('따뜻함',(f.bal[0]-f.bal[2]+.2)/.45)+bar('채도',(f.sat*(c.sat||1)-.6)/.9)}${bar('대비',(f.con+.2)/.8)}${bar('입자',f.grain*(c.grain||1)/.14)}${bar('빛번짐',Math.max(f.hal,c.bloom||0))}${bar('비네팅',c.vig)}${bar('플래시',c.flash/.85)}${bar('빛샘',c.leak/.6)}`;
   const hero = $('dImg'); hero.src = camImage(c, sceneFor(c), 900, 3.1); hero.style.transform = '';
   const mine = S.shots.filter(s => s.kind==='img' && s.name.includes(`_${c.id}_`)).slice(0,6);
   const pool = CAMS.filter(o => o.id!==c.id && !!o.night===!!c.night).map(o => photo(o.id)).filter(Boolean);

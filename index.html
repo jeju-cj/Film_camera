@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>필름 카메라</title>
+<meta name="description" content="필름 카메라 감성으로 찍는 사진 앱. 카메라를 고르면 그 카메라의 필름 색감과 렌즈 느낌으로 찍혀요.">
+<meta name="theme-color" content="#050505">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=Nanum+Pen+Script&family=Noto+Serif+KR:wght@500;700&family=VT323&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=1.0.0">
+</head>
+<body>
+<main id="app">
+ <section id="shoot" class="scr on">
+  <div id="vbox">
+   <div id="frame"><canvas id="vf"></canvas><div class="brk"><i></i><i></i><i></i><i></i><b></b></div><span id="stamp"></span><span id="capv"></span><span id="edge"></span>
+    <div class="vtog"><button id="tDate" aria-pressed="true">날짜<b>ON</b></button><button id="tCap" aria-pressed="false">사진 문구<b>OFF</b></button></div>
+   </div>
+   <div class="srcs" id="srcs" hidden>
+    <button id="sDay" class="on">예시: 낮 바다</button><button id="sNight">예시: 밤 거리</button>
+    <label>카메라로 찍기<input type="file" id="fCam" accept="image/*" capture="environment"></label>
+    <label>앨범<input type="file" id="fAlb" accept="image/*"></label>
+    <small id="srcNote">카메라를 켜지 못했어요. 카메라 권한을 허용하거나, 예시 장면이나 찍은 사진에 느낌을 입혀 볼 수 있어요.</small>
+   </div>
+   <div id="rec" hidden>● <span id="recT">0:00</span></div><div id="toast"></div><div id="flashfx"></div>
+   <div id="print"><img id="pimg" alt="방금 찍은 사진"></div>
+  </div>
+  <div class="zoom"><div class="lab"><b id="zl">1x</b>· <span id="mm">26mm</span></div>
+   <input type="range" id="zr" min="1" max="3" step="0.1" value="1" aria-label="줌">
+   <div class="zt"><span>1x</span><span>2x</span><span>3x</span></div></div>
+  <div class="rnd">
+   <button id="bMore" aria-label="촬영 설정"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
+   <button id="bFlash" aria-label="플래시" aria-pressed="false"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 5 13h6l-1 9 8-12h-6z"/></svg></button>
+   <button id="bExp" aria-label="노출"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg><span class="badge" id="expb" hidden></span></button>
+   <button id="bFlip" aria-label="앞뒤 카메라"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><path d="M9 13a3 3 0 0 1 5-2l1 1M15 14a3 3 0 0 1-5 2l-1-1"/></svg></button>
+  </div>
+  <div class="bot">
+   <button id="thumb" aria-label="내 사진"></button>
+   <div class="pill"><button id="mPhoto" aria-pressed="true" aria-label="사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button><button class="metal" id="shut" aria-label="셔터"></button><button id="mVideo" aria-pressed="false" aria-label="동영상"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="7" width="13" height="10" rx="2"/><path d="m16 11 6-4v10l-6-4z"/></svg></button></div>
+   <button id="curcam" aria-label="카메라 고르기"></button>
+  </div>
+ </section>
+
+ <section id="drop" class="scr"><div class="page"><h2 class="t">드롭</h2><div id="dl"></div></div></section>
+
+ <section id="cams" class="scr"><div class="page">
+  <div class="mood" id="pMood"></div>
+  <div class="hero"><canvas id="pc"></canvas>
+   <div class="side"><button id="pDay" aria-pressed="true" aria-label="낮 바다 예시"></button><button id="pNight" aria-pressed="false" aria-label="밤 거리 예시"></button><label aria-label="내 사진으로 보기">+<input type="file" id="pFile" accept="image/*"></label></div></div>
+  <div class="info"><span id="pIcon"></span><div><b id="pName"></b><div class="sp" id="pSpec"></div><button id="pMore">카메라 자세히 보기 ›</button></div></div>
+  <div class="all">전체</div><div class="cg" id="cg"></div>
+ </div>
+ <label class="fab" id="apply"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 8"/></svg>필터 입히기<input type="file" id="aFile" accept="image/*"></label>
+ <button class="fab" id="toShoot" aria-label="촬영 화면으로"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5" fill="#ddd"/></svg></button>
+ </section>
+
+ <section id="my" class="scr"><div class="page"><h2 class="t">내 사진</h2><div id="mg"></div></div></section>
+
+ <nav id="nav"><button data-s="drop">드롭</button><button data-s="cams">카메라</button><button data-s="my">내 사진</button></nav>
+</main>
+
+<div class="sheet" id="detail"><div><button class="x" data-close>닫기</button><div class="dt" id="dtBody"></div><button class="go" id="dtGo">이 카메라로 찍기</button></div></div>
+<div class="sheet" id="more"><div><button class="x" data-close>닫기</button><h3>촬영 설정</h3>
+ <div class="row"><span>빛샘</span><button class="sw" id="oLeak" aria-pressed="false" aria-label="빛샘"></button></div>
+ <div class="row"><span>테두리</span><button class="sw" id="oBorder" aria-pressed="false" aria-label="테두리"></button></div>
+ <div class="row" id="autoRow" hidden><span>찍으면 사진첩에 바로 저장</span><button class="sw" id="oAuto" aria-pressed="true" aria-label="찍으면 사진첩에 바로 저장"></button></div>
+ <div class="row"><span>초점 표시</span><button class="sw" id="oBrk" aria-pressed="true" aria-label="초점 표시"></button></div>
+ <div style="padding-top:12px"><label for="capText">사진 문구</label><input id="capText" maxlength="24" value="오늘의 한 장"></div>
+ <p class="ver">필름 카메라 <span id="ver"></span> · 제주지점</p>
+</div></div>
+<div id="gv"><img id="gvImg" alt="찍은 사진 크게 보기"><small id="gvHint"></small><div class="rw"><a id="gvSave" href="#" download="film.jpg">저장</a><button id="gvDel">지우기</button><button id="gvClose">닫기</button></div></div>
+<video id="vid" playsinline muted autoplay hidden></video>
+
+<script src="cams.js?v=1.0.0"></script>
+<script src="film.js?v=1.0.0"></script>
+<script src="scenes.js?v=1.0.0"></script>
+<script src="app.js?v=1.0.0"></script>
+</body>
+</html>

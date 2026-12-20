@@ -25,7 +25,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 
-/** 필름 카메라 웹앱 주소를 여는 앱. 기능은 웹 주소에서 받아 오므로 웹이 바뀌면 자동으로 바뀐다. */
+/** 그해, 제주 웹앱 주소를 여는 앱. 기능은 웹 주소에서 받아 오므로 웹이 바뀌면 자동으로 바뀐다. */
 public class MainActivity extends Activity {
     private static final String APP_URL = "https://jeju-cj.github.io/Film_camera/";
     private static final String APP_ORIGIN = "https://jeju-cj.github.io";
@@ -142,12 +142,12 @@ public class MainActivity extends Activity {
                     ContentValues cv = new ContentValues();
                     cv.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
                     cv.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-                    cv.put(MediaStore.MediaColumns.RELATIVE_PATH, (video ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES) + "/필름카메라");
+                    cv.put(MediaStore.MediaColumns.RELATIVE_PATH, (video ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES) + "/from 제주");
                     Uri base = video ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
                     Uri u = getContentResolver().insert(base, cv);
                     os = getContentResolver().openOutputStream(u);
                 } else {
-                    File d = new File(Environment.getExternalStoragePublicDirectory(video ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES), "필름카메라");
+                    File d = new File(Environment.getExternalStoragePublicDirectory(video ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES), "from 제주");
                     d.mkdirs();
                     os = new FileOutputStream(new File(d, name));
                 }

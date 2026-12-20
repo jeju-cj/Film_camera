@@ -31,4 +31,4 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh release delete apk-latest --yes --cleanup-tag || true
-          gh release create apk-latest film-camera.apk --title "필름 카메라 APK" --notes "폰에서 film-camera.apk 를 눌러 받아 설치하세요." --latest
+          gh release create apk-latest film-camera.apk --title "그해, 제주 APK" --notes "폰에서 film-camera.apk 를 눌러 받아 설치하세요." --latest

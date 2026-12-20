@@ -1,6 +1,6 @@
 {
-  "name": "필름 카메라",
-  "short_name": "필름 카메라",
+  "name": "그해, 제주",
+  "short_name": "그해, 제주",
   "description": "카메라를 고르면 그 카메라의 필름 색감과 렌즈 느낌으로 찍히는 사진 앱",
   "start_url": "./",
   "scope": "./",

@@ -26,6 +26,22 @@ const FILM={
 };
 const THEMES=['Y2K 디카','필름 감성','무드','흑백·세피아','기본'];
 const CAMS=[
+ {id:'print',tag:'photo print',theme:'필름 감성',n:'햇살 인화',sp:'컬러 필름 · 사진관 인화지',mood:'사진관에서 막 찾아온 인화지 한 장.',
+  desc:'필름을 인화지에 뽑은 과정을 그대로 계산했어요. 색이 따뜻하고 진하게 차오르고, 피부는 자연스럽게 발그레해요. 그림자는 깊고 하이라이트는 부드럽게 눌려요.',best:'인물 · 일상 · 노을',
+  ic:['range','#8a5a3c','#dcd8d1'],f:'warm',a:2/3,vig:.2,flash:0,soft:.06,leak:0,date:true,border:'none',
+  look:{row:5,hal:[.85,.2,.003],vig:.12,grain:[.028,900,.1]},bars:{warm:.65,sat:.6,con:.6,grain:.45,glow:.2,vig:.2,flash:0}},
+ {id:'pastel',tag:'airy scan',theme:'필름 감성',n:'맑은 파스텔',sp:'밝게 찍은 필름 · 스캔',mood:'한 칸 밝게 찍어 연하게 뽑은 오후.',
+  desc:'필름을 밝게 찍고 스캐너로 읽은 느낌이에요. 검은 곳이 살짝 뜨고 색은 연하고 산뜻하게, 초록은 맑게 남아요. 차이는 은은해서 매일 쓰기 좋아요.',best:'산책 · 카페 · 여행',
+  ic:['disp','#eef3f1','#a9c9e0'],f:'summerjp',a:2/3,vig:.05,flash:0,soft:.06,leak:0,date:true,border:'none',
+  look:{row:6,glow:[.75,.08,.01],vig:.05,grain:[.022,1000,.05]},bars:{warm:.4,sat:.3,con:.2,grain:.35,glow:.3,vig:.05,flash:0}},
+ {id:'cine',tag:'cinema night',night:1,theme:'무드',n:'영화관 밤',sp:'영화용 필름 · 붉은 빛 번짐',mood:'불빛마다 붉은 테두리가 번지는 영화 속 밤.',
+  desc:'영화 촬영용 필름을 극장용 필름에 뽑은 과정을 계산했어요. 가로등과 간판 주변이 붉게 번지고, 밝은 곳에는 민트빛이 돌아요. 밤거리와 따뜻한 실내에서 가장 예뻐요.',best:'야경 · 실내 · 비 오는 밤',
+  ic:['slr','#1f1f22','#c9443a'],f:'cine',a:2/3,vig:.3,flash:0,soft:.08,leak:0,date:false,border:'none',
+  look:{row:7,hal:[.8,.35,.003],vig:.15,grain:[.03,800,.1]},bars:{warm:.5,sat:.5,con:.6,grain:.5,glow:.7,vig:.3,flash:0}},
+ {id:'slide',tag:'vivid slide',theme:'필름 감성',n:'선명 슬라이드',sp:'슬라이드 필름 · 진한 색',mood:'영사기 불빛에 비춘 제주 바다.',
+  desc:'인화 없이 필름 자체를 빛에 비춰 보는 슬라이드 필름이에요. 검정이 깊고 바다와 하늘, 꽃 색이 진하게 살아나요. 밝은 날 풍경에서 특히 좋아요.',best:'바다 · 하늘 · 풍경',
+  ic:['slr','#e9e6df','#3b6ea5'],f:'slide',a:2/3,vig:.3,flash:0,soft:.04,leak:0,date:false,border:'none',
+  look:{row:8,vig:.18,grain:[.015,1200,0]},bars:{warm:.35,sat:.85,con:.85,grain:.2,glow:0,vig:.35,flash:0}},
  {id:'digi03',tag:'ccd flash',night:1,theme:'Y2K 디카',n:'디카 2003',sp:'CCD 디카 · 바삭한 화질',mood:'엄마 디카 몰래 들고 간 수학여행 날.',
   desc:'밝고 살짝 차가운 색에 흰 부분은 시원하게 날아가고, 하늘과 초록은 진하게 나와요. 살짝 바삭한 화질과 어두운 곳의 자글자글함, 주황 날짜까지 그 시절 디카 그대로예요.',best:'친구 · 셀카 · 밤 모임',
   ic:['comp','#c9ccd1','#8d939b'],f:'digi',a:3/4,vig:.25,flash:.45,soft:.12,leak:0,date:true,border:'none',pix:520,lcd:'digi',
@@ -108,6 +124,6 @@ function camSVG(ic){
 }
 
 // 2.3: 새 색표로 다시 만든 5종만 보여 줘요. 나머지 카메라는 다시 만들 때까지 목록에서만 빼 둬요(설정값은 그대로 남김).
-const ACTIVE=['digi03','flash','tangerine','summer','studio'];
+const ACTIVE=['print','pastel','cine','slide','digi03','flash','tangerine','summer','studio'];
 for(let i=CAMS.length-1;i>=0;i--) if(!ACTIVE.includes(CAMS[i].id)) CAMS.splice(i,1);
 CAMS.sort((a,b)=>ACTIVE.indexOf(a.id)-ACTIVE.indexOf(b.id));

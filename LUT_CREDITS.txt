@@ -9,28 +9,28 @@ spektrafilm 필름 프로필(Andrea Volpato, https://github.com/andreavolpato/sp
 변경 내역 (2026-12-21)
 - 프로필의 감광도, 특성 곡선, 염료 농도 자료와 spektrafilm의 스펙트럼 복원 표를 써서
   자체 구현한 계산으로 33x33x33 색표를 만들었습니다(spektrafilm 프로그램 코드는 쓰지 않음).
-- 햇살 인화: kodak_gold_200 → kodak_portra_endura 인화, 노출 +0.5, 대비 0.8, 검정 띄움.
-- 맑은 파스텔: fujifilm_pro_400h, 노출 +1.5, 스캔 방식(좁은 대역 스캐너 농도 → 채널별 반전 → 톤 곡선).
-- 영화관 밤: kodak_vision3_500t → kodak_2383, 노출 +0.5, 대비 0.85.
-- 선명 슬라이드: fujifilm_velvia_100 반전 필름, 회색 균형 보정 0.8.
+- 애월 노을: kodak_gold_200 → kodak_portra_endura 인화, 노출 +0.5, 대비 0.8, 검정 띄움.
+- 금능해변: fujifilm_pro_400h, 노출 +1.5, 스캔 방식(좁은 대역 스캐너 농도 → 채널별 반전 → 톤 곡선).
+- 비 오는 탑동: kodak_vision3_500t → kodak_2383, 노출 +0.5, 대비 0.85.
+- 우도 햇살: fujifilm_velvia_100 반전 필름, 회색 균형 보정 0.8.
 - 흰색을 화면 밝기 0.96~0.97로 맞추고 검정을 살짝 띄웠습니다.
 - 빛 번짐, 입자, 가장자리 어둡게 하기는 앱 자체 효과로, 이 자료와는 별개입니다.
 
 2.5 변경 (2026-12-21)
-- 귤빛 필름(0): kodak_gold_200 스캔 방식, 노출 +0.7, 채널 보정(빨강 +0.03, 파랑 -0.045 log).
+- 귤밭필름(0): kodak_gold_200 스캔 방식, 노출 +0.7, 채널 보정(빨강 +0.03, 파랑 -0.045 log).
 - 밤거리(2): kodak_ultramax_400 → kodak_portra_endura 인화, 대비 0.9.
-- 여름방학(3): fujifilm_c200 스캔 방식, 노출 +1.8, 대비 0.9, 채널 보정(빨강 -0.025, 파랑 +0.01 log).
-- 흑백 사진관(4): kodak_portra_400 감도를 흑백으로 합친 스캔 방식(가중치 0.45/0.45/0.10), 노출 +0.4.
-- 일회용 27컷(9): kodak_ultramax_400 → kodak_portra_endura 인화, 노출 -0.3, 대비 0.95.
+- 함덕 여름(3): fujifilm_c200 스캔 방식, 노출 +1.8, 대비 0.9, 채널 보정(빨강 -0.025, 파랑 +0.01 log).
+- 협재사진관(4): kodak_portra_400 감도를 흑백으로 합친 스캔 방식(가중치 0.45/0.45/0.10), 노출 +0.4.
+- 수학여행 27컷(9): kodak_ultramax_400 → kodak_portra_endura 인화, 노출 -0.3, 대비 0.95.
 
 디카 2003(1번째 줄)은 필름이 아닌 디지털 카메라 느낌이라 직접 만든 색표입니다(이 자료와 무관).
 
 
 2.6 변경 (2026-12-21)
-- 여행 똑딱이(10): fujifilm_xtra_400 스캔 방식, 노출 +1.2, 대비 0.8, 청록빛으로 띄운 검정.
-- 바랜 앨범(11): kodak_gold_200 → kodak_portra_endura 인화 후, 인화지 염료가 바래는 과정(청록 0.55, 자홍 0.85, 노랑 0.95, 옅은 곳 추가 손실)과 노란 얼룩을 더함.
+- 올레 산책(10): fujifilm_xtra_400 스캔 방식, 노출 +1.2, 대비 0.8, 청록빛으로 띄운 검정.
+- 신혼여행 1987(11): kodak_gold_200 → kodak_portra_endura 인화 후, 인화지 염료가 바래는 과정(청록 0.55, 자홍 0.85, 노랑 0.95, 옅은 곳 추가 손실)과 노란 얼룩을 더함.
 - 네거티브(13): fujifilm_provia_100f 곡선을 네거티브로 뒤집어(1.2배) 스캔 방식으로 반전, 채널별 대비 다르게.
 
-70년대 영화(12번째 줄)는 spectral_film_lut(Jan Lohse, MIT 라이선스, https://github.com/JanLohse/spectral_film_lut)의
+원도심 극장(12번째 줄)는 spectral_film_lut(Jan Lohse, MIT 라이선스, https://github.com/JanLohse/spectral_film_lut)의
 Kodak 5247 II 촬영 필름과 Kodak 5381 상영용 필름 자료로 계산했습니다(자료 파일을 읽어 자체 계산, 프로그램 코드는 쓰지 않음).
 라이선스 전문은 LICENSE-spectral_film_lut.txt에 있습니다.

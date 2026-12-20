@@ -4,7 +4,7 @@ const VS='attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4
 const FS=`precision highp float;varying vec2 v;
 uniform sampler2D uTex;uniform vec4 uCrop;uniform float uMirror,uAspect,uSeed,uExp,uScan,uPix,uBloom,uMix;
 uniform vec3 uBal,uSh,uHi,uBWMix,uLeakCol;
-uniform float uNew,uLutRow,uLutRows,uVig2,uLow,uFlOn;uniform sampler2D uLut;uniform vec2 uRes,uSharp,uCN;uniform vec3 uHalN,uGlow,uFl,uFlT,uGr;uniform float uSat,uCon,uLift,uGain,uGrain,uGSize,uHal,uBW,uVig,uFlash,uSoft,uLeak;uniform vec2 uLeakPos;
+uniform float uNew,uLutRow,uLutRows,uVig2,uLow,uFlOn,uSoft2;uniform sampler2D uLut;uniform vec2 uRes,uSharp,uCN;uniform vec3 uHalN,uGlow,uFl,uFlT,uGr;uniform float uSat,uCon,uLift,uGain,uGrain,uGSize,uHal,uBW,uVig,uFlash,uSoft,uLeak;uniform vec2 uLeakPos;
 float h(vec2 p){vec3 p3=fract(vec3(p.xyx+uSeed*17.13)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
 vec3 src(vec2 uv){uv=clamp(uv,0.,1.);if(uPix>0.){vec2 g=vec2(uPix*uAspect,uPix);uv=(floor(uv*g)+.5)/g;}vec2 q=vec2(uMirror>.5?1.-uv.x:uv.x,uv.y);return texture2D(uTex,uCrop.xy+q*uCrop.zw).rgb;}
@@ -23,6 +23,9 @@ vec3 look(vec2 uv){
  vec3 lin=s2l(c)*uExp;
  vec2 q=vec2((uv.x-.5)*uAspect,.5-uv.y);float d=length(q)/length(vec2(uAspect*.5,.5));
  if(uFlOn>.5){float ax=q.x/.62,ay=(q.y+.08)/.55;float r2=ax*ax+ay*ay;lin*=uFl.x+uFl.y*exp(-r2*1.6)*uFlT;}
+ if(uSoft2>0.){vec2 r=px*uSoft2*L;vec3 b=vec3(0.);
+  for(int i=0;i<8;i++){float a=float(i)*.7854+.2;vec2 dv=vec2(cos(a),sin(a))*r;b+=s2l(src(uv+dv))+s2l(src(uv+dv*2.2));}
+  lin=mix(lin,b/16.*uExp,clamp(d*d*1.2,0.,1.));}
  lin*=1.-uVig2*smoothstep(.35,1.1,d);
  if(uHalN.y>0.){vec2 r=px*uHalN.z*L;float e0=smoothstep(uHalN.x,1.,max(lin.r,max(lin.g,lin.b)));float g1=e0,g2=e0;
   for(int i=0;i<8;i++){float a=float(i)*.7854+.39;vec2 dv=vec2(cos(a),sin(a))*r;vec3 s1=s2l(src(uv+dv)),s2=s2l(src(uv+dv*2.5));
@@ -72,8 +75,8 @@ void main(){
  c+=n*uGrain*2.*(.4+2.4*l*(1.-l));
  gl_FragColor=vec4(mix(o0,clamp(c,0.,1.),uMix),1.);
 }`;
-// 카메라별 색표(LUT) 묶음: 33x33x33 색표 5줄 (귤빛 필름, 디카 2003, 밤 플래시, 여름방학, 흑백 사진관)
-const LUT_IMG=new Image();const LUT_READY=new Promise(r=>{LUT_IMG.onload=r;LUT_IMG.onerror=r;});LUT_IMG.src=(window.LUT_SRC||'luts.png?v=25');
+// 카메라별 색표(LUT) 묶음: 33x33x33 색표 14줄 (cams.js의 look.row 순서)
+const LUT_IMG=new Image();const LUT_READY=new Promise(r=>{LUT_IMG.onload=r;LUT_IMG.onerror=r;});LUT_IMG.src=(window.LUT_SRC||'luts.png?v=26');
 function renderer(cv){
  const gl=cv.getContext('webgl',{preserveDrawingBuffer:true,antialias:false});
  if(!gl)return null;
@@ -107,7 +110,7 @@ function renderer(cv){
 function uni(c,seed,leakPos,o){
  o=o||{};
  if(c.look){const k=c.look,fl=k.flash||(o.flash?{amb:.6,pw:.55,tint:[.96,1,1.06]}:null);
-  return {uNew:1,uLutRow:k.row,uLutRows:10,uLow:k.low||0,uSharp:k.sharp||[0,0],uVig2:k.vig||0,uFlOn:fl?1:0,uFl:fl?[fl.amb,fl.pw+(o.flash&&k.flash?.15:0),0]:[1,0,0],uFlT:fl?fl.tint:[1,1,1],
+  return {uNew:1,uLutRow:k.row,uLutRows:14,uLow:k.low||0,uSoft2:k.soft||0,uSharp:k.sharp||[0,0],uVig2:k.vig||0,uFlOn:fl?1:0,uFl:fl?[fl.amb,fl.pw+(o.flash&&k.flash?.15:0),0]:[1,0,0],uFlT:fl?fl.tint:[1,1,1],
    uHalN:k.hal||[1,0,0],uGlow:k.glow||[1,0,0],uGr:k.grain||[0,1000,0],uCN:k.cn||[0,400],uGrain:o.grainK==null?1:o.grainK,
    uLeak:o.leak?(c.leak||.3):0,uLeakPos:leakPos,uLeakCol:[1,.42,.12],uSeed:seed,uMirror:o.mirror?1:0,uExp:Math.pow(2,(o.exp||0)*.6),uPix:0,uScan:0,uMix:o.mix==null?1:o.mix};}
  const f=FILM[c.f];

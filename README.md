@@ -6,10 +6,10 @@
 - APK: Releases의 `film-camera.apk` (웹 주소를 여는 앱이라 기능은 자동으로 업데이트돼요)
 - APK에서는 찍은 사진이 사진첩의 `Pictures/from 제주` 폴더에 바로 저장돼요.
 - 내 사진 목록은 각자 폰 안에만 저장돼요.
-- 카메라 10종(2.5): 햇살 인화, 맑은 파스텔, 영화관 밤, 선명 슬라이드, 귤빛 필름, 여름방학, 일회용 27컷, 디카 2003, 밤 플래시, 흑백 사진관. 4컷 사진관 모드, 타이머, 필터 세기도 있어요.
-- 색감은 `luts.png`(카메라별 33×33×33 색표 10줄)로 입혀요. 플래시·빛번짐·입자·비네팅 같은 효과는 `cams.js`의 `look` 값으로 조절해요.
+- 카메라 14종(2.6): 햇살 인화, 맑은 파스텔, 영화관 밤, 선명 슬라이드, 귤빛 필름, 여름방학, 일회용 27컷, 여행 똑딱이, 바랜 앨범, 70년대 영화, 교차 현상, 디카 2003, 밤 플래시, 흑백 사진관. 4컷 사진관 모드, 타이머, 필터 세기도 있어요.
+- 색감은 `luts.png`(카메라별 33×33×33 색표 14줄)로 입혀요. 플래시·빛번짐·입자·비네팅 같은 효과는 `cams.js`의 `look` 값으로 조절해요.
 - 나머지 13종은 `cams.js`에 설정이 남아 있고, `ACTIVE` 목록에서만 빠져 있어요. 같은 방식으로 다시 만들면 목록에 넣어요.
-- 디카 2003을 뺀 색표는 spektrafilm 필름 프로필(Andrea Volpato, https://github.com/andreavolpato/spektrafilm)로 계산했고 CC BY-SA 4.0을 따라요. 자세한 출처와 변경 내역은 `LUT_CREDITS.txt`에 있어요.
+- 디카 2003을 뺀 색표는 spektrafilm 필름 프로필(Andrea Volpato, https://github.com/andreavolpato/spektrafilm)로 계산했고 CC BY-SA 4.0을 따라요. 70년대 영화는 spectral_film_lut(Jan Lohse, MIT) 자료로 계산했어요. 자세한 출처와 변경 내역은 `LUT_CREDITS.txt`에 있어요.
 - 예시 사진: `photos/카메라id.jpg` (AI로 만든 이미지, 보정 없는 원본). 목록은 `photos.js`.
 
 만든 곳: 제주지점

@@ -1,6 +1,6 @@
 그해, 제주 — 색표(luts.png) 출처와 변경 내역
 
-luts.png의 0, 2~9번째 줄(0부터 셈; 디카 2003인 1번째 줄만 빼고 모두)은
+luts.png의 0, 2~11, 13번째 줄(0부터 셈)은
 spektrafilm 필름 프로필(Andrea Volpato, https://github.com/andreavolpato/spektrafilm)을
 바탕으로 계산한 것으로, CC BY-SA 4.0 라이선스를 따릅니다.
 라이선스 전문: https://creativecommons.org/licenses/by-sa/4.0/
@@ -24,3 +24,13 @@ spektrafilm 필름 프로필(Andrea Volpato, https://github.com/andreavolpato/sp
 - 일회용 27컷(9): kodak_ultramax_400 → kodak_portra_endura 인화, 노출 -0.3, 대비 0.95.
 
 디카 2003(1번째 줄)은 필름이 아닌 디지털 카메라 느낌이라 직접 만든 색표입니다(이 자료와 무관).
+
+
+2.6 변경 (2026-12-21)
+- 여행 똑딱이(10): fujifilm_xtra_400 스캔 방식, 노출 +1.2, 대비 0.8, 청록빛으로 띄운 검정.
+- 바랜 앨범(11): kodak_gold_200 → kodak_portra_endura 인화 후, 인화지 염료가 바래는 과정(청록 0.55, 자홍 0.85, 노랑 0.95, 옅은 곳 추가 손실)과 노란 얼룩을 더함.
+- 교차 현상(13): fujifilm_provia_100f 곡선을 네거티브로 뒤집어(1.2배) 스캔 방식으로 반전, 채널별 대비 다르게.
+
+70년대 영화(12번째 줄)는 spectral_film_lut(Jan Lohse, MIT 라이선스, https://github.com/JanLohse/spectral_film_lut)의
+Kodak 5247 II 촬영 필름과 Kodak 5381 상영용 필름 자료로 계산했습니다(자료 파일을 읽어 자체 계산, 프로그램 코드는 쓰지 않음).
+라이선스 전문은 LICENSE-spectral_film_lut.txt에 있습니다.

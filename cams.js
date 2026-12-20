@@ -24,8 +24,24 @@ const FILM={
  sunny:{bal:[1.07,1.03,.9],sat:1.15,con:.2,lift:.04,gain:1.08,sh:[.01,.01,-.01],hi:[.05,.03,-.04],grain:.05,gs:600,hal:.1},
  pure:{bal:[1,1,1],sat:1,con:0,lift:0,gain:1,sh:[0,0,0],hi:[0,0,0],grain:0,gs:600,hal:0}
 };
-const THEMES=['Y2K 디카','필름 감성','무드','흑백·세피아','기본'];
+const THEMES=['필름 감성','빈티지','Y2K 디카','무드','흑백·세피아','기본'];
 const CAMS=[
+ {id:'snap',tag:'travel snap',theme:'빈티지',n:'여행 똑딱이',sp:'자동 필름 카메라 · 밝은 노출',mood:'주머니에서 꺼내 대충 찍어도 여행 같은 한 장.',
+  desc:'싼 컬러 필름을 밝게 찍어 스캔한 느낌이에요. 검정이 청록빛으로 뿌옇게 뜨고 대비는 순해요. 모서리는 어둡고 살짝 흐려서 작은 자동 카메라로 찍은 것 같아요. 실내에서는 노랗게 따뜻해져요.',best:'여행 · 산책 · 일상',
+  ic:['comp','#d9d4c8','#7b8a8f'],f:'classic',a:2/3,vig:.3,flash:0,soft:.1,leak:.2,date:true,border:'none',
+  look:{row:10,soft:.006,glow:[.7,.12,.012],hal:[.85,.12,.003],vig:.45,grain:[.036,900,.1]},bars:{warm:.45,sat:.35,con:.2,grain:.5,glow:.35,vig:.6,flash:0}},
+ {id:'faded70',tag:'old album',theme:'빈티지',n:'바랜 앨범',sp:'오래된 컬러 인화지',mood:'엄마 앨범 비닐 속에서 꺼낸 그 시절 사진.',
+  desc:'오래된 컬러 인화지는 청록 염료가 먼저 빠져서 붉게 바래고, 밝은 곳은 누렇게 떠요. 그렇게 바래는 과정을 계산했어요. 가족 모임과 인물 사진이 특히 잘 어울려요.',best:'가족 · 인물 · 기념일',
+  ic:['range','#b0703f','#e6d8bf'],f:'warm',a:2/3,vig:.2,flash:0,soft:.06,leak:0,date:true,border:'none',
+  look:{row:11,soft:.004,vig:.25,grain:[.03,800,.05]},bars:{warm:.85,sat:.4,con:.4,grain:.45,glow:0,vig:.3,flash:0}},
+ {id:'cinema70',tag:'70s cinema',theme:'빈티지',n:'70년대 영화',sp:'옛 영화 필름 · 갈색빛',mood:'극장 간판이 손으로 그려지던 시절의 한 장면.',
+  desc:'1970년대 영화 촬영 필름과 상영용 필름 자료로 계산했어요. 갈색빛이 돌고 그림자는 깊게 가라앉아서 무겁고 진한 옛 영화 색이 나요. 창가나 스탠드 불빛 아래에서 잘 살아요.',best:'실내 · 창가 · 인물',
+  ic:['slr','#3a2a22','#c9a27a'],f:'cine',a:2/3,vig:.2,flash:0,soft:.05,leak:0,date:false,border:'none',
+  look:{row:12,vig:.2,hal:[.85,.2,.003],grain:[.035,750,.1]},bars:{warm:.7,sat:.35,con:.75,grain:.55,glow:.2,vig:.3,flash:0}},
+ {id:'cross',tag:'cross process',theme:'빈티지',n:'교차 현상',sp:'슬라이드 필름 · 네거티브 현상',mood:'현상소에서 약품을 바꿔 쓴 날 나온 뜻밖의 색.',
+  desc:'슬라이드 필름을 네거티브 약품으로 현상한 효과예요. 밝은 곳은 노랗게, 그림자와 바다는 청록으로 틀어지고 대비가 세져요. 하늘, 벽, 바다처럼 색 면이 큰 장면에서 재미있어요.',best:'거리 · 바다 · 벽',
+  ic:['slr','#e6e0c2','#2f7d7a'],f:'slide',a:2/3,vig:.3,flash:0,soft:.05,leak:0,date:true,border:'none',
+  look:{row:13,vig:.3,grain:[.03,850,.1]},bars:{warm:.5,sat:.85,con:.9,grain:.45,glow:0,vig:.35,flash:0}},
  {id:'print',tag:'photo print',theme:'필름 감성',n:'햇살 인화',sp:'컬러 필름 · 사진관 인화지',mood:'사진관에서 막 찾아온 인화지 한 장.',
   desc:'필름을 인화지에 뽑은 과정을 그대로 계산했어요. 색이 따뜻하고 진하게 차오르고, 피부는 자연스럽게 발그레해요. 그림자는 깊고 하이라이트는 부드럽게 눌려요.',best:'인물 · 일상 · 노을',
   ic:['range','#8a5a3c','#dcd8d1'],f:'warm',a:2/3,vig:.2,flash:0,soft:.06,leak:0,date:true,border:'none',
@@ -125,6 +141,6 @@ function camSVG(ic){
 }
 
 // 2.3: 새 색표로 다시 만든 5종만 보여 줘요. 나머지 카메라는 다시 만들 때까지 목록에서만 빼 둬요(설정값은 그대로 남김).
-const ACTIVE=['print','pastel','cine','slide','tangerine','summer','once','digi03','flash','studio'];
+const ACTIVE=['print','pastel','cine','slide','tangerine','summer','once','snap','faded70','cinema70','cross','digi03','flash','studio'];
 for(let i=CAMS.length-1;i>=0;i--) if(!ACTIVE.includes(CAMS[i].id)) CAMS.splice(i,1);
 CAMS.sort((a,b)=>ACTIVE.indexOf(a.id)-ACTIVE.indexOf(b.id));

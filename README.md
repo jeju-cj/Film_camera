@@ -10,6 +10,6 @@
 - 색감은 `luts.png`(카메라별 33×33×33 색표 14줄)로 입혀요. 플래시·빛번짐·입자·비네팅 같은 효과는 `cams.js`의 `look` 값으로 조절해요.
 - 나머지 13종은 `cams.js`에 설정이 남아 있고, `ACTIVE` 목록에서만 빠져 있어요. 같은 방식으로 다시 만들면 목록에 넣어요.
 - 디카 2003을 뺀 색표는 spektrafilm 필름 프로필(Andrea Volpato, https://github.com/andreavolpato/spektrafilm)로 계산했고 CC BY-SA 4.0을 따라요. 시청앞 혼술는 spectral_film_lut(Jan Lohse, MIT) 자료로 계산했어요. 자세한 출처와 변경 내역은 `LUT_CREDITS.txt`에 있어요.
-- 예시 사진: `photos/카메라id.jpg` (AI로 만든 이미지, 보정 없는 원본). 목록은 `photos.js`.
+- 예시 사진: `photos/카메라id.jpg` (대부분 AI로 만든 이미지, 금능해변·올레 산책은 직접 찍은 사진, 보정 없는 원본). 목록은 `photos.js`.
 
 만든 곳: 제주지점

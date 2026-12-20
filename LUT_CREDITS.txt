@@ -1,6 +1,6 @@
 그해, 제주 — 색표(luts.png) 출처와 변경 내역
 
-luts.png의 5~8번째 줄(0부터 셈)(햇살 인화, 맑은 파스텔, 영화관 밤, 선명 슬라이드)은
+luts.png의 0, 2~9번째 줄(0부터 셈; 디카 2003인 1번째 줄만 빼고 모두)은
 spektrafilm 필름 프로필(Andrea Volpato, https://github.com/andreavolpato/spektrafilm)을
 바탕으로 계산한 것으로, CC BY-SA 4.0 라이선스를 따릅니다.
 라이선스 전문: https://creativecommons.org/licenses/by-sa/4.0/
@@ -16,4 +16,11 @@ spektrafilm 필름 프로필(Andrea Volpato, https://github.com/andreavolpato/sp
 - 흰색을 화면 밝기 0.96~0.97로 맞추고 검정을 살짝 띄웠습니다.
 - 빛 번짐, 입자, 가장자리 어둡게 하기는 앱 자체 효과로, 이 자료와는 별개입니다.
 
-0~4번째 줄(귤빛 필름, 디카 2003, 밤 플래시, 여름방학, 흑백 사진관)은 직접 만든 색표입니다.
+2.5 변경 (2026-12-21)
+- 귤빛 필름(0): kodak_gold_200 스캔 방식, 노출 +0.7, 채널 보정(빨강 +0.03, 파랑 -0.045 log).
+- 밤 플래시(2): kodak_ultramax_400 → kodak_portra_endura 인화, 대비 0.9.
+- 여름방학(3): fujifilm_c200 스캔 방식, 노출 +1.8, 대비 0.9, 채널 보정(빨강 -0.025, 파랑 +0.01 log).
+- 흑백 사진관(4): kodak_portra_400 감도를 흑백으로 합친 스캔 방식(가중치 0.45/0.45/0.10), 노출 +0.4.
+- 일회용 27컷(9): kodak_ultramax_400 → kodak_portra_endura 인화, 노출 -0.3, 대비 0.95.
+
+디카 2003(1번째 줄)은 필름이 아닌 디지털 카메라 느낌이라 직접 만든 색표입니다(이 자료와 무관).

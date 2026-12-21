@@ -1,6 +1,6 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.15.0';
+const VERSION = '2.15.1';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
@@ -106,7 +106,7 @@ function swapCam(i){
   const vf = $('vf'), g = $('ghost'), box = $('vbox').getBoundingClientRect(), r = vf.getBoundingClientRect();
   try{ g.src = vf.toDataURL('image/jpeg',.7); Object.assign(g.style,{left:(r.left-box.left)+'px',top:(r.top-box.top)+'px',width:r.width+'px',height:r.height+'px'}); g.classList.remove('fade'); g.style.opacity = 1; g.style.filter = 'none'; }catch(e){}
   pickCam(i); syncShoot(); showTag(); haptic('tick');
-  const cc = $('curcam'); cc.classList.remove('swap'); void cc.offsetWidth; cc.classList.add('swap'); cc.innerHTML = camSVG(C().ic);
+  const cc = $('curcam'); cc.classList.remove('swap'); void cc.offsetWidth; cc.classList.add('swap'); cc.innerHTML = camIco(C());
   requestAnimationFrame(() => requestAnimationFrame(() => { g.classList.add('fade'); g.style.opacity = 0; g.style.filter = 'blur(10px)'; }));
 }
 
@@ -311,7 +311,7 @@ function openDeck(tab){
 }
 function closeDeck(){
   S.deck = false; const d = $('deck'); d.style.transform = ''; d.classList.remove('on','drag'); d.setAttribute('aria-hidden','true'); $('shoot').classList.remove('back');
-  $('curcam').innerHTML = camSVG(C().ic); syncShoot(); showTag(); if (!stream) startCam().then(wake);
+  $('curcam').innerHTML = camIco(C()); syncShoot(); showTag(); if (!stream) startCam().then(wake);
 }
 function setTab(t){
   S.tab = t; document.querySelectorAll('#deck .scr').forEach(e => e.classList.toggle('on', e.id===t));
@@ -327,7 +327,7 @@ function setTab(t){
 function renderDrop(){
   let k = 0;
   $('dl').innerHTML = THEMES.filter(th => CAMS.some(c => c.theme===th)).map(th => `<div class="mon">${th}</div>` + CAMS.filter(c => c.theme===th).map(c =>
-    `<button class="dr in" style="animation-delay:${(k++)*35}ms" data-id="${c.id}">${camSVG(c.ic)}<div><b>${nameH(c)}</b><span>${c.mood}</span><em>${c.sp}</em></div></button>`).join('')).join('');
+    `<button class="dr in" style="animation-delay:${(k++)*35}ms" data-id="${c.id}">${camIco(c)}<div><b>${c.n}</b><span>${c.mood}</span><em>${c.sp}</em></div></button>`).join('')).join('');
 }
 let pSeed = Math.random()*100;
 function renderPick(){
@@ -342,7 +342,7 @@ function heroFade(){ try{ const old = document.querySelector('.hero img.gh'); if
 function renderCams(enter){
   const c = C();
   $('pName').innerHTML = nameH(c); $('pSpec').textContent = c.sp; $('pDesc').textContent = c.desc; $('pBest').textContent = '어울리는 곳 · ' + c.best;
-  $('cg').innerHTML = CAMS.map((o,i) => `<button data-i="${i}" aria-pressed="${i===S.cam}" class="${enter?'in':''}" style="animation-delay:${i*25}ms">${camSVG(o.ic)}<span>${nameH(o)}</span></button>`).join('');
+  $('cg').innerHTML = CAMS.map((o,i) => `<button data-i="${i}" aria-pressed="${i===S.cam}" class="${enter?'in':''}" style="animation-delay:${i*25}ms">${camIco(o)}<span>${o.n}</span></button>`).join('');
   $('pDay').setAttribute('aria-pressed', S.pScene==='day'); $('pNight').setAttribute('aria-pressed', S.pScene==='night');
   requestAnimationFrame(renderPick);
 }
@@ -365,8 +365,8 @@ function camImage(c, src, w, seed){
 const sceneFor = c => photo(c.id) || sample(c.night ? 'night' : 'day');
 function openDetail(i){
   dtIdx = i; const c = CAMS[i], f = FILM[c.f];
-  $('dTag').textContent = c.tag; $('dName').innerHTML = nameH(c); $('dLine').textContent = c.mood; $('dStory').textContent = c.desc;
-  $('dSp').textContent = c.sp; $('dIcon').innerHTML = camSVG(c.ic);
+  $('dTag').textContent = c.tag; $('dName').textContent = c.n; $('dLine').textContent = c.mood; $('dStory').textContent = c.desc;
+  $('dSp').textContent = c.sp; $('dIcon').innerHTML = camIco(c);
   const tg = [c.a===1?'정사각':c.a===3/4?'3:4':'2:3', {film:'필름 테두리',instant:'흰 테두리',white:'흰 여백',none:'테두리 없음'}[c.border], c.date?(c.ds==='tape'?'테이프 시간 표시':'주황 날짜 각인'):'각인 없음'];
   if (c.lcd) tg.push('디카 화면 표시'); if (c.cap) tg.push('손글씨 문구'); tg.push('어울리는 곳 · '+c.best);
   $('dTags').innerHTML = tg.map(t => `<span></span>`).join(''); [...$('dTags').children].forEach((e,k) => e.textContent = tg[k]);
@@ -711,7 +711,7 @@ window.__appBack = () => {
   ['brk','auto','snd'].forEach(k => { if (typeof pf[k]==='boolean') S[k] = pf[k]; });
   if (typeof pf.mix==='number') S.mix = pf.mix; if (typeof pf.grainK==='number') S.grainK = pf.grainK; if (['now','2003','1999'].includes(pf.year)) S.year = pf.year;
   pickCam(ci>=0?ci:0);
-  $('curcam').innerHTML = camSVG(C().ic);
+  $('curcam').innerHTML = camIco(C());
   if (!R1){ $('srcs').hidden = false; $('srcNote').textContent = '이 기기에선 필름 효과를 그릴 수 없어요. 크롬 최신 버전으로 열어 주세요.'; }
   refreshSample(); syncShoot();
   await Promise.race([startCam(), new Promise(r => setTimeout(r, 2800))]);

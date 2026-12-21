@@ -324,3 +324,12 @@ h2.t{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:6px 0 2px}
 #gvImg{touch-action:pan-y}
 .snowb{display:inline-block;width:.95em;height:.95em;margin-left:.28em;vertical-align:-.1em;color:#9fd3ff;flex:none}
 .gvFx button span .snowb,.cg button span .snowb,#mg .fn .snowb{width:1em;height:1em;margin-left:.2em}
+/* 겨울 시즌 배지: 카메라 그림 오른쪽 위 */
+.ci{position:relative;display:block;line-height:0}
+.ci>svg.snowb{position:absolute!important;top:-9%!important;right:-9%!important;width:28%!important;height:auto!important;max-width:30px!important;aspect-ratio:1;margin:0!important;padding:3px;box-sizing:border-box;border-radius:50%;background:#1d2b3a;box-shadow:0 0 0 1.5px rgba(159,211,255,.55),0 2px 6px rgba(0,0,0,.55);color:#bfe3ff;filter:none!important;transform:none!important;animation:none!important;transition:none!important}
+.cg .ci{width:100%;max-width:74px;transition:transform .35s var(--pop)}
+.cg .ci>svg:first-child{max-width:none}
+.cg button[aria-pressed=true] .ci{transform:scale(1.08)}
+.cg button[aria-pressed=true] .ci>svg:first-child{transform:none}
+.dr .ci,#curcam .ci,#dIcon .ci{width:fit-content}
+.dt .ci{width:fit-content;margin:0 auto}

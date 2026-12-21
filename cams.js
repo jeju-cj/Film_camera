@@ -139,6 +139,7 @@ const CAMS=[
 // 겨울 시즌 뱃지(눈 결정)
 const SNOWB='<svg class="snowb" viewBox="0 0 24 24" role="img" aria-label="겨울 시즌"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 2.5v19M3.8 7.25l16.4 9.5M3.8 16.75l16.4-9.5"/><path d="M9.6 4.2 12 6l2.4-1.8M9.6 19.8 12 18l2.4 1.8M4.4 10.3l2.8.9-.4-3M19.6 13.7l-2.8-.9.4 3M4.4 13.7l2.8-.9-.4 3M19.6 10.3l-2.8.9.4-3"/></g></svg>';
 const nameH=c=>c.season==='winter'?`${c.n}${SNOWB}`:c.n;
+const camIco=c=>c.season==='winter'?`<span class="ci">${camSVG(c.ic)}${SNOWB}</span>`:camSVG(c.ic);
 const BP={film:{l:.12,r:.12,t:.05,b:.05},instant:{l:.06,r:.06,t:.06,b:.26},white:{l:.05,r:.05,t:.05,b:.05},none:{l:0,r:0,t:0,b:0}};
 
 function lens(x,y,r){return `<circle cx="${x}" cy="${y}" r="${r+4}" fill="url(#gm)"/><circle cx="${x}" cy="${y}" r="${r}" fill="#0e0e10"/><circle cx="${x}" cy="${y}" r="${r*.64}" fill="url(#gl)"/><circle cx="${x}" cy="${y}" r="${r*.64}" fill="none" stroke="#333" stroke-width="1"/><circle cx="${x-r*.28}" cy="${y-r*.3}" r="${r*.17}" fill="#fff" opacity=".6"/>`}

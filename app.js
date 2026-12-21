@@ -1,6 +1,6 @@
-// 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 내 사진
+// 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.7.0';
+const VERSION = '2.8.0';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
@@ -22,12 +22,12 @@ const PREF = 'filmcam-pref';
 function savePref(){ try{ localStorage.setItem(PREF, JSON.stringify({cam:C().id,cap:$('capText').value,brk:S.brk,auto:S.auto,snd:S.snd,mix:S.mix,grainK:S.grainK,year:S.year})) }catch(e){} }
 function loadPref(){ try{ return JSON.parse(localStorage.getItem(PREF)||'{}') }catch(e){ return {} } }
 
-/* 내 사진: 폰 안(IndexedDB)에 보관 */
+/* 스튜디오: 폰 안(IndexedDB)에 보관. 사진은 필터 입힌 결과와 원본(src), 찍을 때 설정(cfg)을 함께 둬서 나중에 필터를 바꿔도 겹치지 않아요 */
 let dbp = null;
 function db(){ return dbp || (dbp = new Promise((ok, no) => { const r = indexedDB.open('filmcam', 1);
   r.onupgradeneeded = () => r.result.createObjectStore('shots', {keyPath:'id'});
   r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); })); }
-async function dbPut(it){ try{ const d = await db(); d.transaction('shots','readwrite').objectStore('shots').put({id:it.id,kind:it.kind,blob:it.blob,name:it.name,t:it.t}) }catch(e){} }
+async function dbPut(it){ try{ const d = await db(); d.transaction('shots','readwrite').objectStore('shots').put({id:it.id,kind:it.kind,blob:it.blob,name:it.name,t:it.t,src:it.src||null,cfg:it.cfg||null,strip:!!it.strip}) }catch(e){} }
 async function dbDel(id){ try{ const d = await db(); d.transaction('shots','readwrite').objectStore('shots').delete(id) }catch(e){} }
 async function dbAll(){ try{ const d = await db(); return await new Promise(ok => { const q = d.transaction('shots').objectStore('shots').getAll(); q.onsuccess = () => ok(q.result||[]); q.onerror = () => ok([]); }) }catch(e){ return [] } }
 
@@ -41,7 +41,7 @@ async function saveToPhone(it, quiet){
 
 let toastT;
 function toast(t){ const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 1100); }
-const today = () => { const d = new Date(); if (S.year!=='now') d.setFullYear(+S.year); return d; };
+const today = () => { const d = S.when ? new Date(S.when) : new Date(); if (S.year!=='now') d.setFullYear(+S.year); return d; };
 const stamp = c => { const d = today(); if (c.ds==='tape'){ const m = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][d.getMonth()]; let hh = d.getHours(); const ap = hh<12?'AM':'PM'; hh = hh%12||12; return `${ap} ${hh}:${String(d.getMinutes()).padStart(2,'0')}\n${m}.${d.getDate()} ${d.getFullYear()}`; }
   return `'${String(d.getFullYear()).slice(2)} ${String(d.getMonth()+1).padStart(2,' ')} ${String(d.getDate()).padStart(2,' ')}`; };
 const t0 = Date.now();
@@ -153,9 +153,9 @@ function click(){ if (!S.snd) return; try{ AC = AC || new (window.AudioContext||
 function beep(){ if (!S.snd) return; try{ AC = AC || new (window.AudioContext||window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 1320; g.gain.setValueAtTime(.06,AC.currentTime); g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+.12); o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime+.13); }catch(e){} }
 
 /* 사진 만들기 */
-async function addShot(blob, kind, c){
+async function addShot(blob, kind, c, extra){
   const id = Date.now()+'-'+Math.random().toString(36).slice(2,6);
-  const it = {id,kind,blob,url:URL.createObjectURL(blob),name:`film_${c.id}_${id.split('-')[0]}.${kind==='vid'?(blob.type.includes('mp4')?'mp4':'webm'):'jpg'}`,t:Date.now()};
+  const it = {id,kind,blob,url:URL.createObjectURL(blob),name:`film_${c.id}_${id.split('-')[0]}.${kind==='vid'?(blob.type.includes('mp4')?'mp4':'webm'):'jpg'}`,t:Date.now(),...(extra||{})};
   S.shots.unshift(it); dbPut(it);
   if (APP && S.auto) saveToPhone(it, true);
   return it;
@@ -169,7 +169,18 @@ function renderRaw(el, sw, sh, zoom, a, L){
   const out = mk(w,h); out.getContext('2d').drawImage(R2.cv,0,0); return out;
 }
 async function font(f){ try{ await document.fonts.load(f) }catch(e){} }
-async function develop(el, sw, sh, zoom){
+/* 찍을 때 설정을 남겨 두고, 다시 그릴 때 잠깐 그 설정으로 바꿔 그려요 */
+const CFG_KEYS = ['date','cap','leak','border','lcd','exp','mix','grainK','year','flash'];
+function snapCfg(zoom){ const o = {cam:C().id,zoom,capText:$('capText').value,when:Date.now()}; CFG_KEYS.forEach(k => o[k] = S[k]); return o; }
+async function withCfg(cfg, fn){
+  const keep = {cam:S.cam,mode:S.mode,when:S.when,capText:$('capText').value}; CFG_KEYS.forEach(k => keep[k] = S[k]);
+  try{ const i = CAMS.findIndex(o => o.id===cfg.cam); if (i>=0) S.cam = i; S.mode = 'photo'; S.when = cfg.when;
+    CFG_KEYS.forEach(k => { if (k in cfg) S[k] = cfg[k]; }); $('capText').value = cfg.capText||'';
+    return await fn(); }
+  finally{ S.cam = keep.cam; S.mode = keep.mode; S.when = keep.when; $('capText').value = keep.capText; CFG_KEYS.forEach(k => S[k] = keep[k]); }
+}
+async function srcBlob(el, sw, sh){ const k = Math.min(1, 2400/Math.max(sw,sh)), c = mk(Math.round(sw*k), Math.round(sh*k)); c.getContext('2d').drawImage(el,0,0,c.width,c.height); return {blob:await new Promise(r => c.toBlob(r,'image/jpeg',.93)), k}; }
+async function develop(el, sw, sh, zoom, re){
   try{ await LUT_READY }catch(e){}
   const c = C(), L = Math.min(2400, Math.max(sw,sh)), raw = renderRaw(el,sw,sh,zoom,c.a,L), w = raw.width, h = raw.height;
   const b = border(), p = BP[b], W = Math.round(w*(1+p.l+p.r)), H = Math.round(h+w*(p.t+p.b)), o = mk(W,H), x = o.getContext('2d');
@@ -194,8 +205,11 @@ async function develop(el, sw, sh, zoom){
     if (inB){ x.fillStyle='#2a2622'; x.textAlign='center'; x.fillText(t,W/2,H-p.b*w*.38); }
     else { x.fillStyle='#fff'; x.shadowColor='rgba(0,0,0,.8)'; x.shadowBlur=w*.01; x.textAlign='left'; x.fillText(t,ox+w*.06,oy+h*(c.ds==='tape'&&S.date?.8:.93)); x.shadowBlur=0; } } }
   const blob = await new Promise(r => o.toBlob(r,'image/jpeg',.92)); if (!blob) throw new Error('no blob');
+  if (re) return blob;
+  let extra = {};
+  try{ const sb = await srcBlob(el,sw,sh); if (sb.blob) extra = {src:sb.blob, cfg:snapCfg(zoom)}; }catch(e){}
   S.left = S.left>1 ? S.left-1 : 36;
-  const it = await addShot(blob,'img',c);
+  const it = await addShot(blob,'img',c,extra);
   return {url:it.url, instant:b==='instant'};
 }
 /* 4컷 한 장으로 붙이기 */
@@ -212,7 +226,7 @@ async function composeStrip(frames){
   x.globalAlpha = .55; x.font='600 22px Pretendard,sans-serif';
   x.fillText(`${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}  ·  FILM CAMERA`,W/2,y0+126); x.globalAlpha = 1;
   const blob = await new Promise(r => o.toBlob(r,'image/jpeg',.92)); if (!blob) throw new Error('no blob');
-  return addShot(blob,'img',c);
+  return addShot(blob,'img',c,{strip:true});
 }
 function grabFrame(){
   const s = srcOf(); if (!s) return null;
@@ -329,11 +343,12 @@ function renderCams(enter){
   $('pDay').setAttribute('aria-pressed', S.pScene==='day'); $('pNight').setAttribute('aria-pressed', S.pScene==='night');
   requestAnimationFrame(renderPick);
 }
+function camOf(s){ const id = (s.cfg && s.cfg.cam) || ((s.name||'').match(/^film_(.+)_\d+\.\w+$/)||[])[1]; return CAMS.find(o => o.id===id) || null; }
 function renderMy(){
-  $('myCount').textContent = S.shots.length ? `${S.shots.length}장` : '';
+  $('myCount').textContent = S.shots.length ? `${S.shots.length}장 · 사진을 누르면 필터를 바꾸거나 지울 수 있어요` : '';
   $('mg').innerHTML = S.shots.length ? S.shots.map((s,i) => s.kind==='vid'
-    ? `<button data-i="${i}" class="in" style="animation-delay:${Math.min(i,20)*20}ms" aria-label="동영상 ${i+1}"><video src="${s.url}#t=0.1" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover"></video><span class="vd">동영상</span></button>`
-    : `<button data-i="${i}" class="in" style="animation-delay:${Math.min(i,20)*20}ms;background-image:url(${s.url})" aria-label="찍은 사진 ${i+1}"></button>`).join('') : '<p>아직 찍은 사진이 없어요.</p>';
+    ? `<button data-i="${i}" class="in" style="animation-delay:${Math.min(i,20)*20}ms" aria-label="동영상 ${i+1}"><video src="${s.url}#t=0.1" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover"></video><span class="vd">동영상</span>${camOf(s)?`<span class="fn">${camOf(s).n}</span>`:''}</button>`
+    : `<button data-i="${i}" class="in" style="animation-delay:${Math.min(i,20)*20}ms;background-image:url(${s.url})" aria-label="찍은 사진 ${i+1}">${camOf(s)?`<span class="fn">${camOf(s).n}</span>`:''}</button>`).join('') : '<p>아직 찍은 사진이 없어요.</p>';
 }
 const bar = (k,v) => `<span>${k}</span><span class="bar"><i style="width:${Math.round(Math.max(.04,Math.min(1,v))*100)}%"></i></span>`;
 let dtIdx = 0;
@@ -375,20 +390,51 @@ $('detBack').onclick = closeDetail;
   d.addEventListener('pointerup', end); d.addEventListener('pointercancel', end); })();
 const closeSheets = () => document.querySelectorAll('.sheet.on').forEach(s => s.classList.remove('on'));
 
-/* 크게 보기 */
-let gi = 0;
+/* 크게 보기: 입힌 필터 확인, 다른 필터로 바꾸기, 지우기 */
+let gi = 0, gvTry = null, gvJob = 0, gvSrcImg = null;
+function gvSetCam(id){ [...$('gvFx').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.c===id)); }
 function openView(i){
   gi = i; const s = S.shots[i]; if (!s) return;
   const img = $('gvImg'); let v = $('gvVid');
   if (s.kind==='vid'){ img.hidden = true; if (!v){ v = document.createElement('video'); v.id='gvVid'; v.controls=true; v.playsInline=true; img.after(v); } v.hidden=false; v.src = s.url; }
   else { if (v){ v.pause(); v.hidden = true; } img.hidden = false; img.src = s.url; }
-  $('gvHint').textContent = APP ? '' : '저장을 누르면 폰에 받아져요.';
+  gvTry = null; gvSrcImg = null; gvJob++;
+  const c = camOf(s), can = s.kind==='img' && !!s.src && !!s.cfg;
+  $('gvCam').textContent = c ? `${c.n}로 찍었어요` : '';
+  $('gvApply').hidden = true; $('gvAsk').hidden = true; $('gvMain').hidden = false;
+  $('gvFx').hidden = !can;
+  if (can){ $('gvFx').innerHTML = CAMS.map(o => `<button data-c="${o.id}" aria-pressed="${!!c && o.id===c.id}">${camSVG(o.ic)}<span>${o.n}</span></button>`).join('');
+    const cur = $('gvFx').querySelector('[aria-pressed="true"]'); if (cur) cur.scrollIntoView({inline:'center',block:'nearest'}); }
+  $('gvHint').textContent = s.kind==='vid' ? '동영상은 필터를 바꿀 수 없어요.' : s.strip ? '4컷 사진은 필터를 바꿀 수 없어요.' : !can ? '이 사진은 원본이 따로 없어서 필터를 바꿀 수 없어요. 앞으로 찍거나 필터를 입히는 사진부터 바꿀 수 있어요.' : '아래에서 다른 필터를 누르면 원본에 새로 입혀 볼 수 있어요.';
   $('gv').classList.add('on');
 }
-function closeView(){ const v = $('gvVid'); if (v) v.pause(); $('gv').classList.remove('on'); }
-$('gvSave').addEventListener('click', async e => { e.preventDefault(); const s = S.shots[gi]; if (!s) return; if (await saveToPhone(s,false) && !APP){ $('gvHint').textContent = '받았어요.'; haptic('confirm'); } });
+function closeView(){ const v = $('gvVid'); if (v) v.pause(); $('gv').classList.remove('on'); gvJob++; gvTry = null; }
+async function gvSource(s){ if (gvSrcImg) return gvSrcImg; const u = URL.createObjectURL(s.src); try{ const im = new Image(); await new Promise((ok,no) => { im.onload = ok; im.onerror = no; im.src = u; }); const c = mk(im.naturalWidth, im.naturalHeight); c.getContext('2d').drawImage(im,0,0); gvSrcImg = c; return c; } finally{ URL.revokeObjectURL(u); } }
+$('gvFx').addEventListener('click', async e => {
+  const b = e.target.closest('[data-c]'); const s = S.shots[gi]; if (!b || !s || !s.src) return;
+  const id = b.dataset.c, orig = camOf(s), job = ++gvJob; gvSetCam(id); haptic('light');
+  if (orig && id===orig.id){ $('gvImg').src = s.url; if (gvTry) URL.revokeObjectURL(gvTry.url); gvTry = null; $('gvApply').hidden = true; $('gvHint').textContent = '지금 입혀진 필터예요.'; return; }
+  $('gvHint').textContent = '새 필터를 입히는 중…'; $('gvImg').classList.add('busy');
+  try{ const src = await gvSource(s), nc = CAMS.find(o => o.id===id);
+    const cfg = {...s.cfg, cam:id, date:nc.date, leak:nc.leak>0, border:nc.border!=='none', cap:!!nc.cap, lcd:!!nc.lcd};
+    const blob = await withCfg(cfg, () => develop(src, src.width, src.height, s.cfg.zoom||1, true));
+    if (job!==gvJob){ return; }
+    if (gvTry) URL.revokeObjectURL(gvTry.url);
+    gvTry = {blob, url:URL.createObjectURL(blob), cfg, cam:nc}; $('gvImg').src = gvTry.url;
+    $('gvApply').hidden = false; $('gvApply').textContent = `${nc.n}로 바꾸기`; $('gvHint').textContent = '마음에 들면 바꾸기를 누르세요. 원본은 그대로 남아서 언제든 다시 바꿀 수 있어요.';
+  }catch(err){ if (job===gvJob) $('gvHint').textContent = '이 필터를 입히지 못했어요.'; }
+  finally{ if (job===gvJob) $('gvImg').classList.remove('busy'); }
+});
+$('gvApply').onclick = () => { const s = S.shots[gi]; if (!s || !gvTry) return;
+  URL.revokeObjectURL(s.url); s.blob = gvTry.blob; s.url = gvTry.url; s.cfg = gvTry.cfg; s.name = `film_${gvTry.cam.id}_${String(s.id).split('-')[0]}.jpg`;
+  dbPut(s); if (APP && S.auto) saveToPhone(s, true);
+  $('gvCam').textContent = `${gvTry.cam.n}로 바꿨어요`; gvTry = null; $('gvApply').hidden = true; $('gvHint').textContent = '바꿨어요. 다른 필터도 언제든 다시 입힐 수 있어요.';
+  haptic('confirm'); renderMy(); setThumb(); };
+$('gvSave').addEventListener('click', async e => { e.preventDefault(); const s = S.shots[gi]; if (!s) return; const t = gvTry ? {...s, blob:gvTry.blob, url:gvTry.url, name:`film_${gvTry.cam.id}_${Date.now()}.jpg`} : s; if (await saveToPhone(t,false) && !APP){ $('gvHint').textContent = '받았어요.'; haptic('confirm'); } });
 $('gvClose').onclick = closeView;
-$('gvDel').onclick = () => { const s = S.shots.splice(gi,1)[0]; if (s){ dbDel(s.id); URL.revokeObjectURL(s.url); } closeView(); renderMy(); setThumb(); };
+$('gvDel').onclick = () => { $('gvMain').hidden = true; $('gvAsk').hidden = false; haptic('light'); };
+$('gvNo').onclick = () => { $('gvAsk').hidden = true; $('gvMain').hidden = false; };
+$('gvYes').onclick = () => { const s = S.shots.splice(gi,1)[0]; if (s){ dbDel(s.id); URL.revokeObjectURL(s.url); } if (gvTry){ URL.revokeObjectURL(gvTry.url); gvTry = null; } closeView(); renderMy(); setThumb(); toast('스튜디오에서 지웠어요'); };
 function setThumb(){ const f = S.shots.find(s => s.kind==='img'); $('thumb').style.backgroundImage = f ? `url(${f.url})` : 'none'; }
 
 function readFile(f, cb){ const im = new Image(); im.onload = () => { const k = Math.min(1, 3000/Math.max(im.width,im.height)), c = mk(Math.round(im.width*k), Math.round(im.height*k)); c.getContext('2d').drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(im.src); cb(c); }; im.onerror = () => toast('사진을 열지 못했어요'); im.src = URL.createObjectURL(f); }

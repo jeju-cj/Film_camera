@@ -17,7 +17,7 @@ input{font:inherit}
 #frame.instant,#frame.white{background:#f3f0e8;box-shadow:0 18px 40px rgba(0,0,0,.6)}
 #frame.film::before,#frame.film::after{content:"";position:absolute;top:0;bottom:0;width:var(--hw);background:repeating-linear-gradient(to bottom,transparent 0 var(--h1),#cfc9bc var(--h1) var(--h2),transparent var(--h2) var(--h3))}
 #frame.film::before{left:var(--ho)}#frame.film::after{right:var(--ho)}
-#vf{display:block;border-radius:12px;transition:width .5s var(--sp),height .5s var(--sp),filter .7s var(--sp),border-radius .4s}
+#vf{display:block;border-radius:12px;transition:filter .7s var(--sp),border-radius .4s}
 #frame.film #vf,#frame.instant #vf,#frame.white #vf{border-radius:2px}
 #vf.sleep{filter:blur(22px) brightness(.6)}
 #vf.wake{transition:width .5s var(--sp),height .5s var(--sp),filter 1.4s cubic-bezier(.22,.61,.36,1),border-radius .4s}

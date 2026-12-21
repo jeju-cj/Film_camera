@@ -1,6 +1,6 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.15.2';
+const VERSION = '2.16.0';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
@@ -64,7 +64,10 @@ function fit(){
   const w = Math.max(80, Math.min(bw/(1+p.l+p.r), bh/(1/a+p.t+p.b))), h = w/a;
   const fr = $('frame'); fr.className = b==='none' ? '' : b;
   fr.style.padding = `${p.t*w}px ${p.r*w}px ${p.b*w}px ${p.l*w}px`;
-  const vf = $('vf'); vf.style.width = w+'px'; vf.style.height = h+'px';
+  const vf = $('vf'), ra = Math.round(a*1000);
+  /* 비율이 바뀔 땐 크기를 늘이며 움직이지 않고(그림이 눌려 보임) 살짝 사라졌다 나타나요 */
+  if (vf.dataset.a && +vf.dataset.a !== ra && vf.animate && !matchMedia('(prefers-reduced-motion:reduce)').matches) vf.animate([{opacity:.15},{opacity:1}],{duration:320,easing:'ease-out'});
+  vf.dataset.a = ra; vf.style.width = w+'px'; vf.style.height = h+'px';
   const dpr = Math.min(2, devicePixelRatio||1), k = Math.min(dpr, 1100/Math.max(w,h)); VW = Math.round(w*k); VH = Math.round(h*k);
   [['--hw',.05],['--ho',.035],['--h1',.035],['--h2',.085],['--h3',.12]].forEach(([n,f]) => fr.style.setProperty(n, w*f+'px'));
   const inset = `${p.t*w}px ${p.r*w}px ${p.b*w}px ${p.l*w}px`;
@@ -176,16 +179,17 @@ function snapCfg(zoom){ const o = {cam:C().id,zoom,capText:$('capText').value,wh
 let cfgLock = Promise.resolve();
 function withCfg(cfg, fn){ const run = cfgLock.then(() => withCfg1(cfg, fn)); cfgLock = run.catch(() => {}); return run; }
 async function withCfg1(cfg, fn){
-  const keep = {cam:S.cam,mode:S.mode,when:S.when,capText:$('capText').value}; CFG_KEYS.forEach(k => keep[k] = S[k]);
-  try{ const i = CAMS.findIndex(o => o.id===cfg.cam); if (i>=0) S.cam = i; S.mode = 'photo'; S.when = cfg.when;
+  const keep = {cam:S.cam,mode:S.mode,when:S.when,capText:$('capText').value,fixA:S.fixA}; CFG_KEYS.forEach(k => keep[k] = S[k]);
+  try{ const i = CAMS.findIndex(o => o.id===cfg.cam); if (i>=0) S.cam = i; S.mode = 'photo'; S.when = cfg.when; S.fixA = cfg.a || null;
     CFG_KEYS.forEach(k => { if (k in cfg) S[k] = cfg[k]; }); $('capText').value = cfg.capText||'';
     return await fn(); }
-  finally{ S.cam = keep.cam; S.mode = keep.mode; S.when = keep.when; $('capText').value = keep.capText; CFG_KEYS.forEach(k => S[k] = keep[k]); }
+  finally{ S.cam = keep.cam; S.mode = keep.mode; S.when = keep.when; S.fixA = keep.fixA; $('capText').value = keep.capText; CFG_KEYS.forEach(k => S[k] = keep[k]); }
 }
 async function srcBlob(el, sw, sh){ const k = Math.min(1, 2400/Math.max(sw,sh)), c = mk(Math.round(sw*k), Math.round(sh*k)); c.getContext('2d').drawImage(el,0,0,c.width,c.height); return {blob:await new Promise(r => c.toBlob(r,'image/jpeg',.93)), k}; }
-async function develop(el, sw, sh, zoom, re){
+async function develop(el, sw, sh, zoom, re, fa){
   try{ await LUT_READY }catch(e){}
-  const c = C(), L = Math.min(2400, Math.max(sw,sh)), raw = renderRaw(el,sw,sh,zoom,c.a,L), w = raw.width, h = raw.height;
+  fa = fa || S.fixA; const A = fa==='src' ? sw/sh : (+fa || C().a);
+  const c = C(), L = Math.min(2400, Math.max(sw,sh)), raw = renderRaw(el,sw,sh,zoom,A,L), w = raw.width, h = raw.height;
   const b = border(), p = BP[b], W = Math.round(w*(1+p.l+p.r)), H = Math.round(h+w*(p.t+p.b)), o = mk(W,H), x = o.getContext('2d');
   if (b==='film'){ x.fillStyle='#0d0c0b'; x.fillRect(0,0,W,H); x.fillStyle='#cfc9bc'; const hw=w*.05, gap=w*.12;
     for (let y=w*.035; y<H; y+=gap) [w*.035, W-w*.035-hw].forEach(hx => { x.beginPath(); if (x.roundRect) x.roundRect(hx,y,hw,hw,hw*.2); else x.rect(hx,y,hw,hw); x.fill(); });
@@ -210,7 +214,7 @@ async function develop(el, sw, sh, zoom, re){
   const blob = await new Promise(r => o.toBlob(r,'image/jpeg',.92)); if (!blob) throw new Error('no blob');
   if (re) return blob;
   let extra = {};
-  try{ const sb = await srcBlob(el,sw,sh); if (sb.blob) extra = {src:sb.blob, cfg:snapCfg(zoom)}; }catch(e){}
+  try{ const sb = await srcBlob(el,sw,sh); if (sb.blob) extra = {src:sb.blob, cfg:{...snapCfg(zoom), a:fa==='src'?'src':A}}; }catch(e){}
   S.left = S.left>1 ? S.left-1 : 36;
   const it = await addShot(blob,'img',c,extra);
   return {url:it.url, instant:b==='instant'};
@@ -442,15 +446,20 @@ async function gvSources(s){ if (gvFull) return; const c = await srcCanvas(s); g
 function edCfg(s, id, mix){ const nc = CAMS.find(o => o.id===id); if (!nc) return null;
   const base = id===shotCam(s) ? {...s.cfg} : {...s.cfg, cam:id, date:nc.date, leak:nc.leak>0, border:nc.border!=='none', cap:!!nc.cap, lcd:!!nc.lcd};
   base.mix = mix; if (ED.on){ base.date = ED.date; base.cap = !!ED.text; base.capText = ED.text; } return base; }
+/* 원본도 찍을 때와 같은 비율·줌으로 잘라 보여 줘요(필터를 바꿔도 구도가 그대로) */
+function rawCrop(c, s){ const a = +(s.cfg && s.cfg.a); if (!a) return c;
+  const z = Math.max(1, s.cfg.zoom||1), sa = c.width/c.height; let w = c.width, h = c.height; if (sa > a) w = h*a; else h = w/a; w /= z; h /= z;
+  const o = mk(Math.round(w), Math.round(h)); o.getContext('2d').drawImage(c, (c.width-w)/2, (c.height-h)/2, w, h, 0, 0, o.width, o.height); return o; }
+const toJpg = c => new Promise(r => c.toBlob(r,'image/jpeg',.92));
 /* 고른 필터로 사진 한 장을 원본 크기로 다시 뽑기 */
 async function renderFull(s, cam, mix, c){
-  if (cam==='raw') return s.src;
+  if (cam==='raw'){ if (!+(s.cfg && s.cfg.a)) return s.src; return toJpg(rawCrop(c || await srcCanvas(s), s)); }
   c = c || await srcCanvas(s);
   return withCfg(edCfg(s, cam, mix), () => develop(c, c.width, c.height, s.cfg.zoom||1, true));
 }
 async function edRender(){
   const s = S.shots[gi]; if (!s) return null;
-  if (ED.cam==='raw') return await new Promise(r => gvPv.toBlob(r,'image/jpeg',.9));
+  if (ED.cam==='raw') return await new Promise(r => rawCrop(gvPv, s).toBlob(r,'image/jpeg',.9));
   return withCfg(edCfg(s, ED.cam, ED.mix), () => develop(gvPv, gvPv.width, gvPv.height, s.cfg.zoom||1, true));
 }
 async function edPreview(){
@@ -605,7 +614,7 @@ pc.addEventListener('pointerdown', e => { if (e.button > 0) return; hold(true)()
 pc.addEventListener('contextmenu', e => e.preventDefault());
 $('pMore').onclick = () => openDetail(S.cam);
 $('dtGo').onclick = () => { pickCam(dtIdx); closeDetail(); closeDeck(); };
-$('aFile').onchange = e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; readFile(f, async c => { try{ await develop(c,c.width,c.height,1); haptic('confirm'); setTab('my'); openView(0); }catch(err){ toast('필터를 입히지 못했어요'); } }); };
+$('aFile').onchange = e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; readFile(f, async c => { try{ await develop(c,c.width,c.height,1,false,'src'); haptic('confirm'); setTab('my'); openView(0); }catch(err){ toast('필터를 입히지 못했어요'); } }); };
 /* 스튜디오 선택: 꾹 누르면 선택 모드, 손가락으로 쓸면 여러 장, 바로 지우기 */
 function selSync(){
   const pick = SEL.on && SEL.ids.size > 0, cp = SEL.on && !!SEL.copy;
@@ -652,7 +661,7 @@ $('pasteFab').onclick = async () => { const c = SEL.copy; if (!c || !SEL.ids.siz
   if (!list.length){ toast('고른 사진은 편집을 붙일 수 없어요'); return; }
   $('pasteFab').dataset.busy = 1; $('pasteFab').querySelector('span').textContent = '붙여넣는 중…'; let n = 0;
   for (const s of list){
-    try{ const cfg = cfgFor(s, c.cam, c.mix, c.date, c.text), blob = c.cam==='raw' ? s.src : await renderCfg(s, cfg); if (!blob) continue;
+    try{ const cfg = cfgFor(s, c.cam, c.mix, c.date, c.text), blob = c.cam==='raw' ? await renderFull(s, 'raw') : await renderCfg(s, cfg); if (!blob) continue;
       URL.revokeObjectURL(s.url); s.blob = blob; s.url = URL.createObjectURL(blob); s.cfg = c.cam==='raw' ? {...s.cfg, cam:'raw'} : cfg;
       s.name = `film_${c.cam}_${String(s.id).split('-')[0]}.jpg`; dbPut(s); if (APP && S.auto) saveToPhone(s, true); n++;
     }catch(e){}
@@ -668,7 +677,7 @@ function loadImg(f){ return new Promise((ok, no) => { const im = new Image(), u 
 async function importPhoto(f){
   const im = await loadImg(f), w = im.naturalWidth, h = im.naturalHeight, sb = await srcBlob(im, w, h); if (!sb.blob) throw 0;
   const when = f.lastModified || Date.now();
-  const cfg = {cam:'raw', zoom:1, capText:'', when, date:false, cap:false, leak:false, border:false, lcd:false, exp:0, mix:1, grainK:1, year:'now', flash:false};
+  const cfg = {cam:'raw', a:'src', zoom:1, capText:'', when, date:false, cap:false, leak:false, border:false, lcd:false, exp:0, mix:1, grainK:1, year:'now', flash:false};
   const id = Date.now()+'-'+Math.random().toString(36).slice(2,6);
   const it = {id, kind:'img', blob:sb.blob, src:sb.blob, cfg, url:URL.createObjectURL(sb.blob), name:`film_raw_${id.split('-')[0]}.jpg`, t:Date.now()};
   S.shots.unshift(it); dbPut(it); return it;
@@ -719,7 +728,7 @@ window.__appBack = () => {
   const vf = $('vf'); vf.classList.add('wake'); $('splash').classList.add('out');
   setTimeout(() => vf.classList.remove('sleep'), 100); setTimeout(() => { vf.classList.remove('wake'); showTag(); }, 1500);
   Object.keys(window.PHOTO_SRC||{}).forEach(photo);
-  const saved = await dbAll(); saved.sort((a,b) => b.t-a.t).forEach(s => S.shots.push({...s,url:URL.createObjectURL(s.blob)})); setThumb();
+  const saved = await dbAll(); saved.sort((a,b) => b.t-a.t).forEach(s => { if (s.cfg && !s.cfg.a){ const oc = CAMS.find(o => o.id===s.cfg.cam); s.cfg.a = /^film_raw_/.test(s.name||'') || s.cfg.cam==='raw' ? 'src' : (oc ? oc.a : 'src'); } S.shots.push({...s,url:URL.createObjectURL(s.blob)}); }); setThumb();
 })();
 if ('serviceWorker' in navigator && location.protocol==='https:' && !location.hostname.includes('claude')) navigator.serviceWorker.register('sw.js').catch(() => {});
 // 새 버전이 올라오면 앱을 다시 열거나 돌아왔을 때 저절로 새로 불러와요(촬영·녹화 중에는 건너뜀).

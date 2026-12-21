@@ -1,6 +1,6 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.13.0';
+const VERSION = '2.13.1';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
@@ -426,7 +426,7 @@ async function openView(i, group){
   Object.assign(ED,{on:true, cam:shotCam(s)||'raw', mix:s.cfg.mix==null?1:s.cfg.mix, dirty:false, date:!!s.cfg.date, text:s.cfg.cap ? (s.cfg.capText||'') : ''});
   $('gvFx').innerHTML = `<button data-c="raw"><i></i><span>원본</span></button>` + CAMS.map(o => `<button data-c="${o.id}"><i></i><span>${o.n}</span></button>`).join('');
   edMark(); gvSync();
-  const cur = $('gvFx').querySelector('[aria-pressed="true"]'); if (cur) setTimeout(() => cur.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'}), 60);
+  const cur = $('gvFx').querySelector('[aria-pressed="true"]'); if (cur) requestAnimationFrame(() => { cur.scrollIntoView({inline:'center',block:'nearest',behavior:'auto'}); fxLast = cur; [...$('gvFx').children].forEach(x => x.classList.toggle('ctr', x===cur)); });
   const job = gvJob;
   try{ await gvSources(s); }catch(e){ if (job===gvJob){ toast('원본을 열지 못했어요'); $('gv').classList.remove('edit'); ED.on = false; $('gvOk').hidden = true; } return; }
   if (job===gvJob) edThumbs(s, thumbTk = job);
@@ -479,11 +479,20 @@ async function edThumbs(s, job){
     if (j>=0 && j<bs.length) bs[j].click(); });
   im.addEventListener('pointercancel', () => { x0 = null; });
 })();
+/* 필터 줄 = 가운데 고정 다이얼: 손가락으로 밀어 가운데 칸에 온 필터를 바로 입힘, 눌러도 가운데로 와서 입힘 */
+function fxCenter(){ const g = $('gvFx'), r = g.getBoundingClientRect(), cx = r.left + r.width/2; let best = null, d = 1e9;
+  for (const b of g.children){ const q = b.getBoundingClientRect(), k = Math.abs(q.left + q.width/2 - cx); if (k < d){ d = k; best = b; } } return best; }
+function fxPick(id){ if (!ED.on || !gvPv || id===ED.cam) return; const s = S.shots[gi];
+  ED.cam = id; ED.mix = id===shotCam(s) && s.cfg.mix!=null ? s.cfg.mix : 1; ED.dirty = true; edMark(); gvSync(); edPreview(); }
+function fxStrength(){ if (ED.cam==='raw') return; $('edRange').value = Math.round(ED.mix*100); $('edVal').textContent = Math.round(ED.mix*100); $('gvFx').hidden = true; $('edOpt').hidden = true; $('edStr').hidden = false; haptic('light'); }
+let fxLast = null, fxT = 0;
+$('gvFx').addEventListener('scroll', () => { if (!ED.on || !gvPv || $('gvFx').hidden) return; const b = fxCenter(); if (!b) return;
+  if (b!==fxLast){ fxLast = b; haptic('tick'); [...$('gvFx').children].forEach(x => x.classList.toggle('ctr', x===b)); }
+  clearTimeout(fxT); fxT = setTimeout(() => fxPick(b.dataset.c), 140); }, {passive:true});
 $('gvFx').addEventListener('click', e => {
-  const b = e.target.closest('[data-c]'); if (!b || !ED.on || !gvPv) return; const id = b.dataset.c;
-  if (id===ED.cam){ if (id!=='raw'){ $('edRange').value = Math.round(ED.mix*100); $('edVal').textContent = Math.round(ED.mix*100); $('gvFx').hidden = true; $('edOpt').hidden = true; $('edStr').hidden = false; haptic('light'); } return; }
-  const s = S.shots[gi]; ED.cam = id; ED.mix = id===shotCam(s) && s.cfg.mix!=null ? s.cfg.mix : 1; ED.dirty = true; edMark(); gvSync(); haptic('light');
-  b.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'}); edPreview();
+  const b = e.target.closest('[data-c]'); if (!b || !ED.on || !gvPv) return;
+  if (fxCenter()===b){ if (b.dataset.c===ED.cam) fxStrength(); else fxPick(b.dataset.c); return; }
+  b.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'});
 });
 let edT = 0;
 $('edRange').addEventListener('input', e => { ED.mix = e.target.value/100; ED.dirty = true; $('edVal').textContent = e.target.value; gvSync(); clearTimeout(edT); edT = setTimeout(edPreview, 90); });

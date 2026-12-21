@@ -78,12 +78,23 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (pending != null) pending.onReceiveValue(null);
                 pending = cb;
-                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-                i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("image/*");
-                if (p != null && p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                try { startActivityForResult(Intent.createChooser(i, "사진 고르기"), PICK); }
-                catch (Exception e) { pending = null; return false; }
+                boolean multi = p != null && p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE;
+                // 갤러리 앱(삼성 갤러리, 구글 포토 등)을 고를 수 있게 ACTION_PICK 으로 연다
+                Intent pick = new Intent(Intent.ACTION_PICK);
+                pick.setDataAndType(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*");
+                if (multi) pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                // 파일 앱 / 시스템 사진 선택기도 함께 보여준다
+                Intent files = new Intent(Intent.ACTION_GET_CONTENT);
+                files.addCategory(Intent.CATEGORY_OPENABLE);
+                files.setType("image/*");
+                if (multi) files.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                Intent chooser = Intent.createChooser(pick, "사진 가져올 앱");
+                chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{ files });
+                try { startActivityForResult(chooser, PICK); }
+                catch (Exception e) {
+                    try { startActivityForResult(Intent.createChooser(files, "사진 가져올 앱"), PICK); }
+                    catch (Exception e2) { pending = null; return false; }
+                }
                 return true;
             }
         });

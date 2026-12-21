@@ -20,6 +20,7 @@ input{font:inherit}
 #vf{display:block;border-radius:12px;transition:width .5s var(--sp),height .5s var(--sp),filter .7s var(--sp),border-radius .4s}
 #frame.film #vf,#frame.instant #vf,#frame.white #vf{border-radius:2px}
 #vf.sleep{filter:blur(22px) brightness(.6)}
+#vf.wake{transition:width .5s var(--sp),height .5s var(--sp),filter 1.4s cubic-bezier(.22,.61,.36,1),border-radius .4s}
 #ghost{position:absolute;pointer-events:none;border-radius:12px;opacity:0}
 #ghost.fade{transition:opacity .45s ease-out,filter .45s ease-out}
 .brk{position:absolute;pointer-events:none;transition:opacity .3s}
@@ -195,12 +196,15 @@ h2.t{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:6px 0 2px}
 #gv .rw{display:flex;gap:8px}
 #gv .rw a,#gv .rw button{border-radius:99px;padding:0 18px;height:42px;display:inline-flex;align-items:center;color:var(--ink);text-decoration:none;background:rgba(255,255,255,.12);font-weight:600;font-size:14px}
 #gv small{color:var(--mute);text-align:center}
-#splash{position:absolute;inset:0;z-index:40;background:#000;display:grid;place-items:center;transition:opacity .6s ease .1s,visibility 0s .8s}
+#splash{position:absolute;inset:0;z-index:40;background:radial-gradient(120% 80% at 50% 42%,#f7eddf 0,#f1e3cd 60%,#e9d6ba 100%);display:grid;place-items:center;transition:opacity 1.2s cubic-bezier(.45,0,.25,1),visibility 0s 1.2s}
 #splash.out{opacity:0;visibility:hidden}
-#splash div{text-align:center;animation:sp 1s var(--sp) both}
-#splash svg{width:120px;filter:drop-shadow(0 10px 20px rgba(0,0,0,.6))}
-#splash b{display:block;margin-top:10px;font-size:15px;font-weight:700;letter-spacing:.02em;color:rgba(255,255,255,.85)}
+#splash div{text-align:center;margin-top:-8vh}
+#splash img{display:block;width:min(62vw,300px);height:auto;margin:0 auto;filter:drop-shadow(0 14px 18px rgba(90,60,30,.28));animation:spIn 1.4s cubic-bezier(.22,.61,.36,1) backwards;transition:transform 1.2s cubic-bezier(.45,0,.25,1),filter 1.2s cubic-bezier(.45,0,.25,1)}
+#splash.out img{transform:scale(1.04);filter:drop-shadow(0 14px 18px rgba(90,60,30,0)) blur(8px)}
+#splash b{display:block;margin-top:26px;font-size:16px;font-weight:600;letter-spacing:.04em;color:rgba(70,52,34,.88);animation:spT 1.2s cubic-bezier(.22,.61,.36,1) .35s backwards}
 @keyframes sp{from{opacity:0;transform:scale(.86)}to{opacity:1;transform:none}}
+@keyframes spIn{from{opacity:0;transform:scale(1.035);filter:drop-shadow(0 14px 18px rgba(90,60,30,0)) blur(6px)}to{opacity:1;transform:none;filter:drop-shadow(0 14px 18px rgba(90,60,30,.28)) blur(0)}}
+@keyframes spT{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 #fly{position:fixed;z-index:15;pointer-events:none;border-radius:6px;box-shadow:0 10px 30px rgba(0,0,0,.6)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 

@@ -1,6 +1,6 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 내 사진
 {
-const VERSION = '2.6.15';
+const VERSION = '2.7.0';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
@@ -452,19 +452,21 @@ window.__appBack = () => {
   return false;
 };
 
-/* 시작: 아이콘이 떠오른 뒤 뷰파인더가 흐림에서 또렷해짐 */
+/* 시작: 카메라 사진이 천천히 떠오른 뒤, 시작 화면이 녹아들며 뷰파인더가 흐림에서 또렷해짐 */
 (async () => {
+  const tS = Date.now();
   const pf = loadPref(); const ci = CAMS.findIndex(c => c.id===pf.cam);
   if (typeof pf.cap==='string') $('capText').value = pf.cap;
   ['brk','auto','snd'].forEach(k => { if (typeof pf[k]==='boolean') S[k] = pf[k]; });
   if (typeof pf.mix==='number') S.mix = pf.mix; if (typeof pf.grainK==='number') S.grainK = pf.grainK; if (['now','2003','1999'].includes(pf.year)) S.year = pf.year;
   pickCam(ci>=0?ci:0);
-  $('splashIc').innerHTML = camSVG(C().ic); $('curcam').innerHTML = camSVG(C().ic);
+  $('curcam').innerHTML = camSVG(C().ic);
   if (!R1){ $('srcs').hidden = false; $('srcNote').textContent = '이 기기에선 필름 효과를 그릴 수 없어요. 크롬 최신 버전으로 열어 주세요.'; }
   refreshSample(); syncShoot();
-  const t1 = Date.now(); await Promise.race([startCam(), new Promise(r => setTimeout(r, 2500))]);
-  await new Promise(r => setTimeout(r, Math.max(0, 750-(Date.now()-t1))));
-  $('splash').classList.add('out'); setTimeout(() => { $('vf').classList.remove('sleep'); showTag(); }, 250);
+  await Promise.race([startCam(), new Promise(r => setTimeout(r, 2800))]);
+  await new Promise(r => setTimeout(r, Math.max(0, 1700-(Date.now()-tS))));
+  const vf = $('vf'); vf.classList.add('wake'); $('splash').classList.add('out');
+  setTimeout(() => vf.classList.remove('sleep'), 100); setTimeout(() => { vf.classList.remove('wake'); showTag(); }, 1500);
   Object.keys(window.PHOTO_SRC||{}).forEach(photo);
   const saved = await dbAll(); saved.sort((a,b) => b.t-a.t).forEach(s => S.shots.push({...s,url:URL.createObjectURL(s.blob)})); setThumb();
 })();

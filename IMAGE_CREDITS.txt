@@ -1,0 +1,15 @@
+앱 아이콘·시작 화면 카메라 사진 출처
+=================================
+
+파일: icon-192.png, icon-512.png, icon-maskable-512.png, splash-cam.webp,
+      android/app/src/main/res/mipmap-*/ic_launcher*.png
+
+원본: "Olympus pen ee3.jpg" — Hiyotada, Wikimedia Commons
+      https://commons.wikimedia.org/wiki/File:Olympus_pen_ee3.jpg
+라이선스: Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0)
+      https://creativecommons.org/licenses/by-sa/3.0/
+
+바꾼 점: 카메라 앞면과 렌즈 링의 제조사·모델 글자를 지움, 배경을 지우고
+        크림색 바탕과 그림자를 새로 얹음, 크기를 줄임.
+위 파일들(바꾼 그림)도 CC BY-SA 3.0을 따릅니다.
+원저작자가 이 앱을 보증하거나 후원한다는 뜻이 아닙니다.

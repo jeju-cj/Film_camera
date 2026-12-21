@@ -24,7 +24,7 @@ const FILM={
  sunny:{bal:[1.07,1.03,.9],sat:1.15,con:.2,lift:.04,gain:1.08,sh:[.01,.01,-.01],hi:[.05,.03,-.04],grain:.05,gs:600,hal:.1},
  pure:{bal:[1,1,1],sat:1,con:0,lift:0,gain:1,sh:[0,0,0],hi:[0,0,0],grain:0,gs:600,hal:0}
 };
-const THEMES=['필름 감성','빈티지','Y2K 디카','무드','흑백·세피아','기본'];
+const THEMES=['겨울 시즌','필름 감성','빈티지','Y2K 디카','무드','흑백·세피아','기본'];
 const CAMS=[
  {id:'snap',tag:'travel snap',theme:'빈티지',n:'올레 산책',sp:'자동 필름 카메라 · 밝은 노출',mood:'주머니에서 꺼내 대충 찍어도 여행 같은 한 장.',
   desc:'싼 컬러 필름을 밝게 찍어 스캔한 느낌이에요. 검정이 청록빛으로 뿌옇게 뜨고 대비는 순해요. 모서리는 어둡고 살짝 흐려서 작은 자동 카메라로 찍은 것 같아요. 실내에서는 노랗게 따뜻해져요.',best:'여행 · 산책 · 일상',
@@ -117,8 +117,28 @@ const CAMS=[
   ic:['slr','#5b3e2c','#3a3a3c'],f:'sepian',a:3/4,vig:.55,flash:0,soft:.15,leak:0,date:false,border:'none',grain:1.1},
  {id:'pure',tag:'no filter',theme:'기본',n:'일반',sp:'필터 없음',mood:'필터 없이, 눈에 보이는 그대로.',
   desc:'아무 효과 없이 찍어요. 나중에 스튜디오에서 다른 필터를 입혀도 돼요.',best:'기록 · 메모',
-  ic:['phone','#222','#444'],f:'pure',a:3/4,vig:0,flash:0,soft:0,leak:0,date:false,border:'none'}
+  ic:['phone','#222','#444'],f:'pure',a:3/4,vig:0,flash:0,soft:0,leak:0,date:false,border:'none'},
+ // 겨울 시즌: 눈 풍경 전용 (season:'winter' → 눈 결정 뱃지)
+ {id:'snowday',tag:'winter day',season:'winter',theme:'겨울 시즌',n:'한라산 눈꽃산행',sp:'인물용 컬러 필름 · 넉넉한 노출',mood:'눈꽃 터널을 지나 윗세오름까지, 숨이 하얗던 날.',
+  desc:'눈은 노출계가 회색으로 읽어서 그대로 찍으면 칙칙해져요. 그래서 맑은 날 눈 사진에 가장 많이 쓰는 인물용 컬러 필름을 한두 칸 넉넉히 노출해 스캔하는 방식으로 계산했어요. 눈은 포근한 크림빛, 그늘은 부드럽고 얼굴은 따뜻하게 나와요.',best:'눈 산행 · 설경 · 인물',
+  ic:['range','#efe9df','#5d6b78'],f:'warm',a:2/3,vig:.08,flash:0,soft:.02,leak:0,date:false,border:'none',
+  look:{row:14,vig:.08,glow:[.82,.06,.01],grain:[.02,1100,.05]},bars:{warm:.6,sat:.45,con:.35,grain:.3,glow:.3,vig:.15,flash:0}},
+ {id:'snowsled',tag:'winter clear',season:'winter',theme:'겨울 시즌',n:'어승생의 눈썰매',sp:'슬라이드 필름 · 맑은 날',mood:'눈썰매 타고 내려오면 하늘이 새파랗던 오후.',
+  desc:'색이 정확한 슬라이드 필름 자료로 계산했어요. 눈은 깨끗한 흰색, 하늘은 깊은 파랑, 그림자는 차갑고 또렷해요. 파란 하늘이 보이는 맑은 날 눈밭에서 가장 좋아요.',best:'맑은 날 눈밭 · 상고대 · 하늘',
+  ic:['slr','#dfe6ee','#3b6ea5'],f:'cool',a:2/3,vig:.12,flash:0,soft:0,leak:0,date:false,border:'none',
+  look:{row:15,vig:.12,grain:[.012,1300,0]},bars:{warm:.2,sat:.7,con:.75,grain:.15,glow:0,vig:.25,flash:0}},
+ {id:'snownight',tag:'snowy night',night:1,season:'winter',theme:'겨울 시즌',n:'눈 오는 밤',sp:'밤 조명용 영화 필름 · 붉은 번짐',mood:'가로등 아래로 눈이 소리 없이 쌓이던 밤.',
+  desc:'밤 눈 사진에 가장 많이 쓰는 실내 조명용 영화 필름 자료로 계산했어요. 가로등의 주황빛은 덜어 내고 그림자는 차갑게 남겨서 내리는 눈이 또렷해요. 밝은 불빛 둘레로 붉은 번짐이 생겨요.',best:'눈 내리는 밤 · 가로등 · 골목',
+  ic:['slr','#1e2430','#c9443a'],f:'cine',a:2/3,vig:.2,flash:0,soft:.02,leak:0,date:false,border:'none',
+  look:{row:16,hal:[.7,.6,.004],glow:[.8,.08,.012],vig:.2,grain:[.035,750,.15]},bars:{warm:.35,sat:.5,con:.55,grain:.5,glow:.6,vig:.35,flash:0}},
+ {id:'snowcity',tag:'first snow',night:1,season:'winter',theme:'겨울 시즌',n:'칠성로 첫눈',sp:'고감도 인물 필름 · 한 단계 밀어 현상',mood:'가게 불빛 사이로 첫눈이 내리던 칠성로.',
+  desc:'고감도 인물용 필름을 한 단계 밀어 현상하는 방식으로 계산했어요. 가로등과 가게 불빛이 금빛으로 따뜻하게 번지고 입자가 굵어져요. 불빛이 많은 거리에서 첫눈을 담기 좋아요.',best:'불빛 많은 거리 · 첫눈 · 연말',
+  ic:['comp','#c9a45a','#3a2f22'],f:'warm',a:2/3,vig:.22,flash:0,soft:.02,leak:0,date:false,border:'none',
+  look:{row:17,hal:[.8,.25,.003],glow:[.78,.12,.014],vig:.22,grain:[.045,650,.2]},bars:{warm:.85,sat:.55,con:.5,grain:.65,glow:.55,vig:.35,flash:0}},
 ];
+// 겨울 시즌 뱃지(눈 결정)
+const SNOWB='<svg class="snowb" viewBox="0 0 24 24" role="img" aria-label="겨울 시즌"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 2.5v19M3.8 7.25l16.4 9.5M3.8 16.75l16.4-9.5"/><path d="M9.6 4.2 12 6l2.4-1.8M9.6 19.8 12 18l2.4 1.8M4.4 10.3l2.8.9-.4-3M19.6 13.7l-2.8-.9.4 3M4.4 13.7l2.8-.9-.4 3M19.6 10.3l-2.8.9.4-3"/></g></svg>';
+const nameH=c=>c.season==='winter'?`${c.n}${SNOWB}`:c.n;
 const BP={film:{l:.12,r:.12,t:.05,b:.05},instant:{l:.06,r:.06,t:.06,b:.26},white:{l:.05,r:.05,t:.05,b:.05},none:{l:0,r:0,t:0,b:0}};
 
 function lens(x,y,r){return `<circle cx="${x}" cy="${y}" r="${r+4}" fill="url(#gm)"/><circle cx="${x}" cy="${y}" r="${r}" fill="#0e0e10"/><circle cx="${x}" cy="${y}" r="${r*.64}" fill="url(#gl)"/><circle cx="${x}" cy="${y}" r="${r*.64}" fill="none" stroke="#333" stroke-width="1"/><circle cx="${x-r*.28}" cy="${y-r*.3}" r="${r*.17}" fill="#fff" opacity=".6"/>`}
@@ -141,6 +161,6 @@ function camSVG(ic){
 }
 
 // 2.3: 새 색표로 다시 만든 5종만 보여 줘요. 나머지 카메라는 다시 만들 때까지 목록에서만 빼 둬요(설정값은 그대로 남김).
-const ACTIVE=['print','pastel','cine','slide','tangerine','summer','once','snap','faded70','cinema70','cross','digi03','flash','studio','pure'];
+const ACTIVE=['print','pastel','cine','slide','tangerine','summer','once','snap','faded70','cinema70','cross','digi03','flash','studio','snowday','snowsled','snownight','snowcity','pure'];
 for(let i=CAMS.length-1;i>=0;i--) if(!ACTIVE.includes(CAMS[i].id)) CAMS.splice(i,1);
 CAMS.sort((a,b)=>ACTIVE.indexOf(a.id)-ACTIVE.indexOf(b.id));

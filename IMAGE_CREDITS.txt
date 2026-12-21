@@ -13,3 +13,15 @@
         크림색 바탕과 그림자를 새로 얹음, 크기를 줄임.
 위 파일들(바꾼 그림)도 CC BY-SA 3.0을 따릅니다.
 원저작자가 이 앱을 보증하거나 후원한다는 뜻이 아닙니다.
+
+겨울 시즌 예시 사진 (photos/snowhalla.jpg, snowsled.jpg, snownight.jpg, snowcity.jpg)
+=================================
+- snowhalla.jpg: "Hallasan in Winter.jpg" — Lcarrion88, Wikimedia Commons, CC BY-SA 4.0
+  https://commons.wikimedia.org/wiki/File:Hallasan_in_Winter.jpg
+- snowsled.jpg: "Winter Hallasan Summit.jpg" — Jaccoob23, Wikimedia Commons, CC BY-SA 4.0
+  https://commons.wikimedia.org/wiki/File:Winter_Hallasan_Summit.jpg
+- snownight.jpg: "2025-12-14 03 23 18 A sodium vapor street light during a heavy snowfall at night along Pioneer Boulevard in Westampton Township, Burlington County, New Jersey.jpg" — Famartin, Wikimedia Commons, CC BY-SA 4.0
+- snowcity.jpg: "2025-12-14 05 13 01 A sodium vapor street light during a heavy snowfall at night along Pioneer Boulevard in Westampton Township, Burlington County, New Jersey.jpg" — Famartin, Wikimedia Commons, CC BY-SA 4.0
+라이선스: https://creativecommons.org/licenses/by-sa/4.0/
+바꾼 점: 3:4 세로로 자르고 크기를 줄임. 바꾼 사진도 CC BY-SA 4.0을 따릅니다.
+원저작자가 이 앱을 보증하거나 후원한다는 뜻이 아닙니다.

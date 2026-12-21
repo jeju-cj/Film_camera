@@ -14,3 +14,4 @@
 - 예시 사진: `photos/카메라id.jpg` (대부분 AI로 만든 이미지, 금능해변·올레 산책은 직접 찍은 사진, 보정 없는 원본). 목록은 `photos.js`.
 
 만든 곳: 제주지점
+- 겨울 시즌 예시 사진 4장: 위키미디어 공용 Lcarrion88·Jaccoob23·Famartin 사진(CC BY-SA 4.0)을 잘라 줄임. 자세한 출처는 IMAGE_CREDITS.txt

@@ -322,3 +322,5 @@ h2.t{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:6px 0 2px}
 .fxMark::after{content:"";position:absolute;left:50%;top:-9px;margin-left:-4px;border:4px solid transparent;border-top:5px solid var(--acc)}
 .fxWrap:has(#gvFx[hidden]) .fxMark{display:none}
 #gvImg{touch-action:pan-y}
+.snowb{display:inline-block;width:.95em;height:.95em;margin-left:.28em;vertical-align:-.1em;color:#9fd3ff;flex:none}
+.gvFx button span .snowb,.cg button span .snowb,#mg .fn .snowb{width:1em;height:1em;margin-left:.2em}

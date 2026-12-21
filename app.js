@@ -1,6 +1,6 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.14.0';
+const VERSION = '2.15.0';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
@@ -99,7 +99,7 @@ function syncShoot(){
 }
 function pickCam(i){ const c = CAMS[i]; S.cam = i; S.date = c.date; S.leak = c.leak>0; S.border = c.border!=='none'; S.cap = !!c.cap; S.lcd = !!c.lcd; savePref(); refreshSample(); }
 let tagT;
-function showTag(){ const t = $('camtag'); t.textContent = C().n; t.classList.remove('hide'); clearTimeout(tagT); tagT = setTimeout(() => t.classList.add('hide'), 1400); }
+function showTag(){ const t = $('camtag'); t.innerHTML = nameH(C()); t.classList.remove('hide'); clearTimeout(tagT); tagT = setTimeout(() => t.classList.add('hide'), 1400); }
 /* 카메라 바꿀 때 이전 화면이 녹아 사라지게 */
 function swapCam(i){
   if (i===S.cam) return;
@@ -327,7 +327,7 @@ function setTab(t){
 function renderDrop(){
   let k = 0;
   $('dl').innerHTML = THEMES.filter(th => CAMS.some(c => c.theme===th)).map(th => `<div class="mon">${th}</div>` + CAMS.filter(c => c.theme===th).map(c =>
-    `<button class="dr in" style="animation-delay:${(k++)*35}ms" data-id="${c.id}">${camSVG(c.ic)}<div><b>${c.n}</b><span>${c.mood}</span><em>${c.sp}</em></div></button>`).join('')).join('');
+    `<button class="dr in" style="animation-delay:${(k++)*35}ms" data-id="${c.id}">${camSVG(c.ic)}<div><b>${nameH(c)}</b><span>${c.mood}</span><em>${c.sp}</em></div></button>`).join('')).join('');
 }
 let pSeed = Math.random()*100;
 function renderPick(){
@@ -341,8 +341,8 @@ function heroFade(){ try{ const old = document.querySelector('.hero img.gh'); if
   requestAnimationFrame(() => requestAnimationFrame(() => { im.style.opacity = 0; setTimeout(() => im.remove(), 450); })); }catch(e){} }
 function renderCams(enter){
   const c = C();
-  $('pName').textContent = c.n; $('pSpec').textContent = c.sp; $('pDesc').textContent = c.desc; $('pBest').textContent = '어울리는 곳 · ' + c.best;
-  $('cg').innerHTML = CAMS.map((o,i) => `<button data-i="${i}" aria-pressed="${i===S.cam}" class="${enter?'in':''}" style="animation-delay:${i*25}ms">${camSVG(o.ic)}<span>${o.n}</span></button>`).join('');
+  $('pName').innerHTML = nameH(c); $('pSpec').textContent = c.sp; $('pDesc').textContent = c.desc; $('pBest').textContent = '어울리는 곳 · ' + c.best;
+  $('cg').innerHTML = CAMS.map((o,i) => `<button data-i="${i}" aria-pressed="${i===S.cam}" class="${enter?'in':''}" style="animation-delay:${i*25}ms">${camSVG(o.ic)}<span>${nameH(o)}</span></button>`).join('');
   $('pDay').setAttribute('aria-pressed', S.pScene==='day'); $('pNight').setAttribute('aria-pressed', S.pScene==='night');
   requestAnimationFrame(renderPick);
 }
@@ -350,8 +350,8 @@ function camOf(s){ if (s.cfg && s.cfg.cam==='raw') return null; const id = (s.cf
 function renderMy(){
   $('myCount').textContent = SEL.on ? selHint() : S.shots.length ? `${S.shots.length}장` : '';
   $('mg').innerHTML = S.shots.length ? S.shots.map((s,i) => s.kind==='vid'
-    ? `<button data-i="${i}" data-id="${s.id}" class="in${SEL.ids.has(s.id)?' sel':''}" style="animation-delay:${Math.min(i,20)*20}ms" aria-label="동영상 ${i+1}"><video src="${s.url}#t=0.1" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover"></video><span class="vd">동영상</span><b class="ck"></b>${camOf(s)?`<span class="fn">${camOf(s).n}</span>`:''}</button>`
-    : `<button data-i="${i}" data-id="${s.id}" class="in${SEL.ids.has(s.id)?' sel':''}" style="animation-delay:${Math.min(i,20)*20}ms;background-image:url(${s.url})" aria-label="찍은 사진 ${i+1}"><b class="ck"></b>${camOf(s)?`<span class="fn">${camOf(s).n}</span>`:(s.cfg&&s.cfg.cam==='raw'?'<span class="fn">필터 없음</span>':'')}</button>`).join('') : '<p>아직 사진이 없어요.<br>찍거나 오른쪽 아래 + 로 사진을 가져와 보세요.</p>';
+    ? `<button data-i="${i}" data-id="${s.id}" class="in${SEL.ids.has(s.id)?' sel':''}" style="animation-delay:${Math.min(i,20)*20}ms" aria-label="동영상 ${i+1}"><video src="${s.url}#t=0.1" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover"></video><span class="vd">동영상</span><b class="ck"></b>${camOf(s)?`<span class="fn">${nameH(camOf(s))}</span>`:''}</button>`
+    : `<button data-i="${i}" data-id="${s.id}" class="in${SEL.ids.has(s.id)?' sel':''}" style="animation-delay:${Math.min(i,20)*20}ms;background-image:url(${s.url})" aria-label="찍은 사진 ${i+1}"><b class="ck"></b>${camOf(s)?`<span class="fn">${nameH(camOf(s))}</span>`:(s.cfg&&s.cfg.cam==='raw'?'<span class="fn">필터 없음</span>':'')}</button>`).join('') : '<p>아직 사진이 없어요.<br>찍거나 오른쪽 아래 + 로 사진을 가져와 보세요.</p>';
 }
 const bar = (k,v) => `<span>${k}</span><span class="bar"><i style="width:${Math.round(Math.max(.04,Math.min(1,v))*100)}%"></i></span>`;
 let dtIdx = 0;
@@ -365,7 +365,7 @@ function camImage(c, src, w, seed){
 const sceneFor = c => photo(c.id) || sample(c.night ? 'night' : 'day');
 function openDetail(i){
   dtIdx = i; const c = CAMS[i], f = FILM[c.f];
-  $('dTag').textContent = c.tag; $('dName').textContent = c.n; $('dLine').textContent = c.mood; $('dStory').textContent = c.desc;
+  $('dTag').textContent = c.tag; $('dName').innerHTML = nameH(c); $('dLine').textContent = c.mood; $('dStory').textContent = c.desc;
   $('dSp').textContent = c.sp; $('dIcon').innerHTML = camSVG(c.ic);
   const tg = [c.a===1?'정사각':c.a===3/4?'3:4':'2:3', {film:'필름 테두리',instant:'흰 테두리',white:'흰 여백',none:'테두리 없음'}[c.border], c.date?(c.ds==='tape'?'테이프 시간 표시':'주황 날짜 각인'):'각인 없음'];
   if (c.lcd) tg.push('디카 화면 표시'); if (c.cap) tg.push('손글씨 문구'); tg.push('어울리는 곳 · '+c.best);
@@ -424,7 +424,7 @@ async function openView(i, group){
   $('gv').classList.toggle('edit', can); $('gv').classList.add('on');
   if (!can){ gvSync(); return; }
   Object.assign(ED,{on:true, cam:(shotCam(s)==='pure' ? 'raw' : shotCam(s))||'raw', mix:s.cfg.mix==null?1:s.cfg.mix, dirty:false, date:!!s.cfg.date, text:s.cfg.cap ? (s.cfg.capText||'') : ''});
-  const one = `<button data-c="raw"><i></i><span>원본</span></button>` + CAMS.filter(o => o.id!=='pure').map(o => `<button data-c="${o.id}"><i></i><span>${o.n}</span></button>`).join('');
+  const one = `<button data-c="raw"><i></i><span>원본</span></button>` + CAMS.filter(o => o.id!=='pure').map(o => `<button data-c="${o.id}"><i></i><span>${nameH(o)}</span></button>`).join('');
   $('gvFx').innerHTML = [0,1,2].map(k => one.replace(/<button /g, `<button data-k="${k}" `)).join('');
   edMark(); gvSync();
   const cur = $('gvFx').querySelector('[data-k="1"][aria-pressed="true"]'); if (cur) requestAnimationFrame(() => { cur.scrollIntoView({inline:'center',block:'nearest',behavior:'auto'}); fxLast = cur; [...$('gvFx').children].forEach(x => x.classList.toggle('ctr', x===cur)); });
@@ -593,7 +593,7 @@ $('dl').addEventListener('click', e => { const b = e.target.closest('[data-id]')
 $('cg').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; const i = +b.dataset.i; if (i===S.cam) return;
   heroFade(); pickCam(i); haptic('tick'); pSeed = Math.random()*100;
   document.querySelectorAll('#cg button').forEach(x => x.setAttribute('aria-pressed', +x.dataset.i===i)); const c = C();
-  $('pName').textContent = c.n; $('pSpec').textContent = c.sp; $('pDesc').textContent = c.desc; $('pBest').textContent = '어울리는 곳 · ' + c.best; renderPick(); });
+  $('pName').innerHTML = nameH(c); $('pSpec').textContent = c.sp; $('pDesc').textContent = c.desc; $('pBest').textContent = '어울리는 곳 · ' + c.best; renderPick(); });
 $('pDay').onclick = () => { if (S.pScene==='day') return; heroFade(); S.pScene='day'; renderCams(); };
 $('pNight').onclick = () => { if (S.pScene==='night') return; heroFade(); S.pScene='night'; renderCams(); };
 $('pFile').onchange = e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) readFile(f, c => { heroFade(); S.pImg = c; S.pScene = 'mine'; renderCams(); }); };

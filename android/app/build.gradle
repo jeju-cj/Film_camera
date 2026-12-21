@@ -6,8 +6,8 @@ android {
         applicationId 'kr.jejucj.filmcamera'
         minSdk 24
         targetSdk 34
-        versionCode 4
-        versionName "2.7"
+        versionCode 5
+        versionName "2.11"
     }
     signingConfigs {
         release {

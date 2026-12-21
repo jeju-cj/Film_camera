@@ -295,3 +295,8 @@ h2.t{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:6px 0 2px}
 .selAsk .rw{display:flex;gap:8px;margin-top:16px}
 .selAsk .rw button{flex:1;height:44px;border-radius:12px;background:rgba(255,255,255,.12);font-weight:600;font-size:15px}
 .selAsk .rw .del{background:#ff453a;color:#fff}
+.addFab{position:absolute;right:18px;bottom:calc(74px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;background:#3a3a3c;color:#fff;display:grid;place-items:center;box-shadow:0 8px 24px rgba(0,0,0,.5);z-index:4;cursor:pointer;transition:transform .18s var(--sp)}
+.addFab[hidden]{display:none}
+.addFab:active{transform:scale(.92)}
+.addFab svg{width:28px;height:28px}
+.addFab input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}

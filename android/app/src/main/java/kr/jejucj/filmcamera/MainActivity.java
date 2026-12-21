@@ -81,6 +81,7 @@ public class MainActivity extends Activity {
                 Intent i = new Intent(Intent.ACTION_GET_CONTENT);
                 i.addCategory(Intent.CATEGORY_OPENABLE);
                 i.setType("image/*");
+                if (p != null && p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 try { startActivityForResult(Intent.createChooser(i, "사진 고르기"), PICK); }
                 catch (Exception e) { pending = null; return false; }
                 return true;
@@ -103,7 +104,12 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int req, int res, Intent data) {
         if (req == PICK && pending != null) {
             Uri[] r = null;
-            if (res == RESULT_OK && data != null && data.getData() != null) r = new Uri[]{ data.getData() };
+            if (res == RESULT_OK && data != null) {
+                if (data.getClipData() != null && data.getClipData().getItemCount() > 0) {
+                    int n = data.getClipData().getItemCount(); r = new Uri[n];
+                    for (int k = 0; k < n; k++) r[k] = data.getClipData().getItemAt(k).getUri();
+                } else if (data.getData() != null) r = new Uri[]{ data.getData() };
+            }
             pending.onReceiveValue(r);
             pending = null;
         }

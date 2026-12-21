@@ -1,6 +1,6 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.10.0';
+const VERSION = '2.11.0';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
@@ -351,7 +351,7 @@ function renderMy(){
   $('myCount').textContent = SEL.on ? (SEL.ids.size ? `${SEL.ids.size}장 선택` : '지울 사진을 고르세요. 손가락으로 쓸면 여러 장이 골라져요.') : S.shots.length ? `${S.shots.length}장` : '';
   $('mg').innerHTML = S.shots.length ? S.shots.map((s,i) => s.kind==='vid'
     ? `<button data-i="${i}" data-id="${s.id}" class="in${SEL.ids.has(s.id)?' sel':''}" style="animation-delay:${Math.min(i,20)*20}ms" aria-label="동영상 ${i+1}"><video src="${s.url}#t=0.1" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover"></video><span class="vd">동영상</span><b class="ck"></b>${camOf(s)?`<span class="fn">${camOf(s).n}</span>`:''}</button>`
-    : `<button data-i="${i}" data-id="${s.id}" class="in${SEL.ids.has(s.id)?' sel':''}" style="animation-delay:${Math.min(i,20)*20}ms;background-image:url(${s.url})" aria-label="찍은 사진 ${i+1}"><b class="ck"></b>${camOf(s)?`<span class="fn">${camOf(s).n}</span>`:(s.cfg&&s.cfg.cam==='raw'?'<span class="fn">필터 없음</span>':'')}</button>`).join('') : '<p>아직 찍은 사진이 없어요.</p>';
+    : `<button data-i="${i}" data-id="${s.id}" class="in${SEL.ids.has(s.id)?' sel':''}" style="animation-delay:${Math.min(i,20)*20}ms;background-image:url(${s.url})" aria-label="찍은 사진 ${i+1}"><b class="ck"></b>${camOf(s)?`<span class="fn">${camOf(s).n}</span>`:(s.cfg&&s.cfg.cam==='raw'?'<span class="fn">필터 없음</span>':'')}</button>`).join('') : '<p>아직 사진이 없어요.<br>찍거나 오른쪽 아래 + 로 사진을 가져와 보세요.</p>';
 }
 const bar = (k,v) => `<span>${k}</span><span class="bar"><i style="width:${Math.round(Math.max(.04,Math.min(1,v))*100)}%"></i></span>`;
 let dtIdx = 0;
@@ -531,7 +531,7 @@ $('dtGo').onclick = () => { pickCam(dtIdx); closeDetail(); closeDeck(); };
 $('aFile').onchange = e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; readFile(f, async c => { try{ await develop(c,c.width,c.height,1); haptic('confirm'); setTab('my'); openView(0); }catch(err){ toast('필터를 입히지 못했어요'); } }); };
 /* 스튜디오 선택: 꾹 누르면 선택 모드, 손가락으로 쓸면 여러 장, 바로 지우기 */
 function selSync(){
-  $('my').classList.toggle('selecting', SEL.on); $('selTools').hidden = !SEL.on; $('selAct').hidden = !SEL.on;
+  $('my').classList.toggle('selecting', SEL.on); $('selTools').hidden = !SEL.on; $('selAct').hidden = !SEL.on; $('addFab').hidden = SEL.on;
   $('myTitle').textContent = SEL.on ? '선택' : '스튜디오';
   $('selAll').textContent = SEL.ids.size && SEL.ids.size===S.shots.length ? '전체 해제' : '전체 선택';
   $('selDel').disabled = !SEL.ids.size; $('selDel').querySelector('span').textContent = SEL.ids.size ? `${SEL.ids.size}장 지우기` : '지우기';
@@ -558,6 +558,25 @@ function selSet(id, on){ if (!id) return; const had = SEL.ids.has(id); if (on &&
   g.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; if (eatClick || SEL.on){ eatClick = false; return; } openView(+b.dataset.i); });
 })();
 $('selCancel').onclick = selEnd;
+/* 스튜디오 + : 폰 사진첩에서 사진을 가져와 필터 없는 원본으로 담기(나중에 편집에서 필터·강도 입힘) */
+function loadImg(f){ return new Promise((ok, no) => { const im = new Image(), u = URL.createObjectURL(f); im.onload = () => { URL.revokeObjectURL(u); ok(im); }; im.onerror = () => { URL.revokeObjectURL(u); no(); }; im.src = u; }); }
+async function importPhoto(f){
+  const im = await loadImg(f), w = im.naturalWidth, h = im.naturalHeight, sb = await srcBlob(im, w, h); if (!sb.blob) throw 0;
+  const when = f.lastModified || Date.now();
+  const cfg = {cam:'raw', zoom:1, capText:'', when, date:false, cap:false, leak:false, border:false, lcd:false, exp:0, mix:1, grainK:1, year:'now', flash:false};
+  const id = Date.now()+'-'+Math.random().toString(36).slice(2,6);
+  const it = {id, kind:'img', blob:sb.blob, src:sb.blob, cfg, url:URL.createObjectURL(sb.blob), name:`film_raw_${id.split('-')[0]}.jpg`, t:Date.now()};
+  S.shots.unshift(it); dbPut(it); return it;
+}
+$('addFile').onchange = async e => {
+  const fs = [...(e.target.files||[])].filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name)); e.target.value = ''; if (!fs.length) return;
+  if (SEL.on) selEnd(); toast(fs.length>1 ? `${fs.length}장을 가져오는 중…` : '가져오는 중…');
+  let n = 0; for (const f of fs){ try{ await importPhoto(f); n++; }catch(err){} }
+  renderMy(); setThumb(); haptic('confirm');
+  if (!n){ toast('사진을 가져오지 못했어요'); return; }
+  if (n===1){ openView(0); setTimeout(() => $('gvEdit').click(), 350); }
+  else toast(`${n}장을 가져왔어요. 사진을 눌러 편집해 보세요.`);
+};
 $('selAll').onclick = () => { if (SEL.ids.size===S.shots.length) SEL.ids.clear(); else S.shots.forEach(s => SEL.ids.add(s.id)); selSync(); };
 $('selDel').onclick = () => { if (!SEL.ids.size) return; $('selAskT').textContent = `사진 ${SEL.ids.size}장을 스튜디오에서 지울까요?`; $('selAsk').hidden = false; haptic('light'); };
 $('selNo').onclick = () => { $('selAsk').hidden = true; };

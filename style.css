@@ -209,7 +209,17 @@ h2.t{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:6px 0 2px}
 #gv .edBar{display:none;position:absolute;left:0;right:0;bottom:0;padding:10px 0 calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(transparent,#000 22%)}
 #gv.edit .edBar{display:block}
 .gvFx{display:flex;gap:6px;overflow-x:auto;padding:4px 16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.gvFx[hidden],#edStr[hidden]{display:none}
+.gvFx[hidden],#edStr[hidden],#edTxt[hidden],.edOpt[hidden]{display:none}
+.edOpt{display:flex;gap:8px;padding:0 16px 10px}
+.edOpt button{display:flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:99px;background:rgba(255,255,255,.1);color:var(--mute);font-size:13px;font-weight:600;transition:background .2s,color .2s,transform .15s var(--sp)}
+.edOpt button svg{width:17px;height:17px}
+.edOpt button[aria-pressed="true"]{background:rgba(255,255,255,.92);color:#000}
+.edOpt button:active{transform:scale(.94)}
+.edOpt button span{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#edTxt{padding:6px 18px 4px;display:flex;flex-direction:column;gap:10px}
+#edTxt input{height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.12);color:var(--ink);padding:0 14px;font-size:16px;outline:none}
+#edTxt .rw{display:flex;gap:8px;justify-content:center}
+#edTxt .rw button{border-radius:99px;padding:0 20px;height:38px;background:rgba(255,255,255,.14);font-weight:600;font-size:14px}
 .gvFx::-webkit-scrollbar{display:none}
 .gvFx button{flex:0 0 auto;width:76px;display:flex;flex-direction:column;border-radius:6px;overflow:hidden;background:#1c1c1e}
 .gvFx button i{display:block;width:76px;height:76px;background:#2a2a2c center/cover;position:relative}
@@ -292,3 +302,4 @@ h2.t{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:6px 0 2px}
 .addFab:active{transform:scale(.92)}
 .addFab svg{width:28px;height:28px}
 .addFab input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.edOpt.off button{opacity:.4}

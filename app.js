@@ -1,13 +1,13 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.12.2';
+const VERSION = '2.13.0';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
   mode:'photo',timer:0,mix:1,grainK:1,year:'now',facing:'environment',live:false,img:null,left:36,shots:[],busy:false,
   deck:false,tab:'cams',pScene:'day',pImg:null,hold:false,rec:null};
 const C = () => CAMS[S.cam];
-const SEL = {on:false, ids:new Set()};
+const SEL = {on:false, ids:new Set(), copy:null};
 const aspect = () => S.mode==='cut' ? 4/3 : C().a;
 const border = () => S.mode==='cut' ? 'none' : S.border ? (C().border==='none' ? 'film' : C().border) : 'none';
 $('ver').textContent = 'v' + VERSION;
@@ -348,7 +348,7 @@ function renderCams(enter){
 }
 function camOf(s){ if (s.cfg && s.cfg.cam==='raw') return null; const id = (s.cfg && s.cfg.cam) || ((s.name||'').match(/^film_(.+)_\d+\.\w+$/)||[])[1]; return CAMS.find(o => o.id===id) || null; }
 function renderMy(){
-  $('myCount').textContent = SEL.on ? (SEL.ids.size ? `${SEL.ids.size}장 선택` : '사진을 고르세요. 손가락으로 쓸면 여러 장이 골라져요.') : S.shots.length ? `${S.shots.length}장` : '';
+  $('myCount').textContent = SEL.on ? selHint() : S.shots.length ? `${S.shots.length}장` : '';
   $('mg').innerHTML = S.shots.length ? S.shots.map((s,i) => s.kind==='vid'
     ? `<button data-i="${i}" data-id="${s.id}" class="in${SEL.ids.has(s.id)?' sel':''}" style="animation-delay:${Math.min(i,20)*20}ms" aria-label="동영상 ${i+1}"><video src="${s.url}#t=0.1" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover"></video><span class="vd">동영상</span><b class="ck"></b>${camOf(s)?`<span class="fn">${camOf(s).n}</span>`:''}</button>`
     : `<button data-i="${i}" data-id="${s.id}" class="in${SEL.ids.has(s.id)?' sel':''}" style="animation-delay:${Math.min(i,20)*20}ms;background-image:url(${s.url})" aria-label="찍은 사진 ${i+1}"><b class="ck"></b>${camOf(s)?`<span class="fn">${camOf(s).n}</span>`:(s.cfg&&s.cfg.cam==='raw'?'<span class="fn">필터 없음</span>':'')}</button>`).join('') : '<p>아직 사진이 없어요.<br>찍거나 오른쪽 아래 + 로 사진을 가져와 보세요.</p>';
@@ -399,6 +399,11 @@ const ED = {on:false, cam:null, mix:1, blob:null, url:null, dirty:false, t:0, gr
 const shotCam = s => s.cfg && s.cfg.cam==='raw' ? 'raw' : (camOf(s) ? camOf(s).id : null);
 const camName = id => id==='raw' ? '필터 없음' : ((CAMS.find(o => o.id===id)||{}).n || '');
 function editable(s){ return !!(s && s.kind==='img' && s.src && s.cfg && !s.strip); }
+function edited(s){ return editable(s) && (shotCam(s)!=='raw' || !!s.cfg.date || !!s.cfg.cap); }
+function cfgFor(s, id, mix, date, text){ const nc = CAMS.find(o => o.id===id); if (!nc) return null;
+  const base = id===shotCam(s) ? {...s.cfg} : {...s.cfg, cam:id, date:nc.date, leak:nc.leak>0, border:nc.border!=='none', cap:!!nc.cap, lcd:!!nc.lcd};
+  base.mix = mix; base.date = date; base.cap = !!text; base.capText = text; return base; }
+async function renderCfg(s, cfg, c){ c = c || await srcCanvas(s); return withCfg(cfg, () => develop(c, c.width, c.height, s.cfg.zoom||1, true)); }
 const gvGroup = () => ED.group && ED.group.length > 1 ? ED.group.map(id => S.shots.find(x => x.id===id)).filter(Boolean) : [S.shots[gi]].filter(Boolean);
 function gvTitle(){ const s = S.shots[gi]; if (!s) return;
   const n = ED.group && ED.group.length > 1 ? `${ED.group.length}장 · ` : '';
@@ -465,6 +470,15 @@ async function edThumbs(s, job){
       im.style.backgroundImage = `url(${cv.toDataURL('image/jpeg',.8)})`; }catch(e){}
     await new Promise(r => setTimeout(r, 0)); }
 }
+/* 사진을 좌우로 밀면 옆 필터로 */
+(() => { let x0 = null, y0 = 0; const im = $('gvImg');
+  im.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; });
+  im.addEventListener('pointerup', e => { if (x0===null || !ED.on || !gvPv) return; const dx = e.clientX-x0, dy = e.clientY-y0; x0 = null;
+    if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx)) return;
+    const bs = [...$('gvFx').children], i = bs.findIndex(b => b.dataset.c===ED.cam), j = i + (dx<0 ? 1 : -1);
+    if (j>=0 && j<bs.length) bs[j].click(); });
+  im.addEventListener('pointercancel', () => { x0 = null; });
+})();
 $('gvFx').addEventListener('click', e => {
   const b = e.target.closest('[data-c]'); if (!b || !ED.on || !gvPv) return; const id = b.dataset.c;
   if (id===ED.cam){ if (id!=='raw'){ $('edRange').value = Math.round(ED.mix*100); $('edVal').textContent = Math.round(ED.mix*100); $('gvFx').hidden = true; $('edOpt').hidden = true; $('edStr').hidden = false; haptic('light'); } return; }
@@ -576,15 +590,21 @@ $('dtGo').onclick = () => { pickCam(dtIdx); closeDetail(); closeDeck(); };
 $('aFile').onchange = e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; readFile(f, async c => { try{ await develop(c,c.width,c.height,1); haptic('confirm'); setTab('my'); openView(0); }catch(err){ toast('필터를 입히지 못했어요'); } }); };
 /* 스튜디오 선택: 꾹 누르면 선택 모드, 손가락으로 쓸면 여러 장, 바로 지우기 */
 function selSync(){
-  $('my').classList.toggle('selecting', SEL.on); $('selTools').hidden = !SEL.on; $('selAct').hidden = !SEL.on; $('addFab').hidden = SEL.on && SEL.ids.size > 0; $('fxFab').hidden = !(SEL.on && SEL.ids.size > 0);
-  $('myTitle').textContent = SEL.on ? '선택' : '스튜디오';
+  const pick = SEL.on && SEL.ids.size > 0, cp = SEL.on && !!SEL.copy;
+  $('my').classList.toggle('selecting', SEL.on); $('selTools').hidden = !SEL.on; $('selAct').hidden = !SEL.on || cp;
+  $('addFab').hidden = pick || cp; $('fxFab').hidden = !pick || cp; $('pasteFab').hidden = !cp;
+  const one = SEL.ids.size===1 ? S.shots.find(s => SEL.ids.has(s.id)) : null; $('copyFab').hidden = cp || !(one && edited(one));
+  if (cp){ $('pasteFab').disabled = !SEL.ids.size; $('pasteFab').querySelector('span').textContent = SEL.ids.size ? `${SEL.ids.size}장에 편집 붙여넣기` : '편집 붙여넣기'; }
+  $('myTitle').textContent = cp ? '붙여넣기' : SEL.on ? '선택' : '스튜디오';
   $('selAll').textContent = SEL.ids.size && SEL.ids.size===S.shots.length ? '전체 해제' : '전체 선택';
   $('selDel').disabled = !SEL.ids.size; $('selDel').querySelector('span').textContent = SEL.ids.size ? `${SEL.ids.size}장 지우기` : '지우기';
-  $('myCount').textContent = SEL.ids.size ? `${SEL.ids.size}장 선택` : '사진을 고르세요. 손가락으로 쓸면 여러 장이 골라져요.';
+  $('myCount').textContent = selHint();
   document.querySelectorAll('#mg [data-id]').forEach(b => b.classList.toggle('sel', SEL.ids.has(b.dataset.id)));
 }
+function selHint(){ if (SEL.copy) return SEL.ids.size ? `${SEL.ids.size}장 선택 · ${SEL.copy.label}` : `${SEL.copy.label} 편집을 붙일 사진을 고르세요.`;
+  return SEL.ids.size ? `${SEL.ids.size}장 선택` : '사진을 고르세요. 손가락으로 쓸면 여러 장이 골라져요.'; }
 function selStart(){ SEL.on = true; SEL.ids.clear(); selSync(); }
-function selEnd(){ SEL.on = false; SEL.ids.clear(); $('selAsk').hidden = true; selSync(); renderMy(); }
+function selEnd(){ SEL.on = false; SEL.ids.clear(); SEL.copy = null; $('selAsk').hidden = true; selSync(); renderMy(); }
 function selSet(id, on){ if (!id) return; const had = SEL.ids.has(id); if (on && !had){ SEL.ids.add(id); haptic('tick'); } else if (!on && had){ SEL.ids.delete(id); haptic('tick'); } }
 (() => { const g = $('mg'); let lp = 0, x0 = 0, y0 = 0, drag = null, moved = false, eatClick = false;
   const tileAt = (x,y) => { const el = document.elementFromPoint(x,y); return el && el.closest ? el.closest('#mg [data-id]') : null; };
@@ -604,6 +624,23 @@ function selSet(id, on){ if (!id) return; const had = SEL.ids.has(id); if (on &&
 })();
 $('selCancel').onclick = selEnd;
 /* 사진을 고르면 + 자리에 필터 조정 버튼: 고른 사진을 필터 결과 화면으로 열기 */
+/* 편집 복사: 편집한 사진 1장의 필터·강도·날짜·문구를 다른 사진에 붙여넣기(각 사진 원본에서 다시 뽑아서 겹치지 않음) */
+$('copyFab').onclick = () => { const s = S.shots.find(x => SEL.ids.has(x.id)); if (!s || !edited(s)) return;
+  const cam = shotCam(s), mix = s.cfg.mix==null ? 1 : s.cfg.mix, date = !!s.cfg.date, text = s.cfg.cap ? (s.cfg.capText||'') : '';
+  SEL.copy = {cam, mix, date, text, from:s.id, label: camName(cam) + (cam!=='raw' && mix<.995 ? ` ${Math.round(mix*100)}` : '')};
+  SEL.ids.clear(); haptic('confirm'); selSync(); toast('편집을 복사했어요. 붙일 사진을 고르세요'); };
+$('pasteFab').onclick = async () => { const c = SEL.copy; if (!c || !SEL.ids.size || $('pasteFab').dataset.busy) return;
+  const list = S.shots.filter(s => SEL.ids.has(s.id) && editable(s)), skip = SEL.ids.size - list.length;
+  if (!list.length){ toast('고른 사진은 편집을 붙일 수 없어요'); return; }
+  $('pasteFab').dataset.busy = 1; $('pasteFab').querySelector('span').textContent = '붙여넣는 중…'; let n = 0;
+  for (const s of list){
+    try{ const cfg = cfgFor(s, c.cam, c.mix, c.date, c.text), blob = c.cam==='raw' ? s.src : await renderCfg(s, cfg); if (!blob) continue;
+      URL.revokeObjectURL(s.url); s.blob = blob; s.url = URL.createObjectURL(blob); s.cfg = c.cam==='raw' ? {...s.cfg, cam:'raw'} : cfg;
+      s.name = `film_${c.cam}_${String(s.id).split('-')[0]}.jpg`; dbPut(s); if (APP && S.auto) saveToPhone(s, true); n++;
+    }catch(e){}
+  }
+  delete $('pasteFab').dataset.busy; haptic('confirm'); selEnd(); setThumb();
+  toast(n ? `${n}장에 ${c.label} 편집을 붙였어요${skip?` (동영상·4컷 등 ${skip}장 빼고)`:''}` : '붙이지 못했어요'); };
 $('fxFab').onclick = () => { const ids = S.shots.filter(s => SEL.ids.has(s.id) && editable(s)).map(s => s.id);
   if (!ids.length){ toast('고른 사진은 필터를 바꿀 수 없어요'); return; }
   if (ids.length < SEL.ids.size) toast(`동영상·4컷 등 ${SEL.ids.size-ids.length}장은 빼고 열어요`);

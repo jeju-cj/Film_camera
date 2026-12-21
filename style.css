@@ -304,3 +304,13 @@ h2.t{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:6px 0 2px}
 .addFab svg{width:28px;height:28px}
 .addFab input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .edOpt.off button{opacity:.4}
+
+.pillFab{position:absolute;right:18px;bottom:calc(144px + env(safe-area-inset-bottom));height:50px;padding:0 20px 0 16px;border-radius:99px;display:flex;align-items:center;gap:8px;background:#f2f2f2;color:#000;font-weight:700;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.5);z-index:5;transition:transform .18s var(--sp),opacity .2s}
+.pillFab[hidden]{display:none}
+.pillFab svg{width:21px;height:21px}
+.pillFab:active{transform:scale(.94)}
+.pillFab.paste{bottom:calc(76px + env(safe-area-inset-bottom))}
+.pillFab:disabled{background:#3a3a3c;color:rgba(255,255,255,.5)}
+.gvFx{touch-action:pan-x;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding:0 16px}
+.gvFx button{scroll-snap-align:start;touch-action:pan-x}
+#gvImg{touch-action:pan-y}

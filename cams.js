@@ -60,7 +60,7 @@ const CAMS=[
   look:{row:8,vig:.18,grain:[.015,1200,0]},bars:{warm:.35,sat:.85,con:.85,grain:.2,glow:0,vig:.35,flash:0}},
  {id:'digi03',tag:'ccd flash',night:1,theme:'Y2K 디카',n:'디카 2003',sp:'CCD 디카 · 바삭한 화질',mood:'엄마 디카 몰래 들고 간 수학여행 날.',
   desc:'밝고 살짝 차가운 색에 흰 부분은 시원하게 날아가고, 하늘과 초록은 진하게 나와요. 살짝 바삭한 화질과 어두운 곳의 자글자글함, 주황 날짜까지 그 시절 디카 그대로예요.',best:'친구 · 셀카 · 밤 모임',
-  ic:['comp','#c9ccd1','#8d939b'],f:'digi',a:3/4,vig:.25,flash:.45,soft:.12,leak:0,date:true,border:'none',pix:520,lcd:'digi',
+  ic:['comp','#c9ccd1','#8d939b'],f:'digi',a:3/4,vig:.25,flash:.45,soft:.12,leak:0,date:true,border:'none',pix:520,lcd:false,
   look:{row:1,low:1,sharp:[1.2,1.2],vig:.06,grain:[.01,625,.25],cn:[.035,420]},bars:{warm:.25,sat:.75,con:.7,grain:.2,glow:0,vig:.1,flash:0}},
  {id:'flash',tag:'night flash',night:1,theme:'Y2K 디카',n:'밤거리',sp:'직광 플래시 · 진한 대비',mood:'어두운 데서 팡! 얼굴은 환하게, 배경은 까맣게.',
   desc:'플래시가 정면으로 터진 것처럼 사람은 밝게 뜨고 뒤는 어둡게 떨어져요. 식당, 파티, 밤 산책에서 찍으면 제일 잘 살아요.',best:'밤 · 파티 · 식당',

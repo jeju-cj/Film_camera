@@ -197,7 +197,8 @@ h2.t{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:6px 0 2px}
 #gv small{color:var(--mute);text-align:center;max-width:420px;line-height:1.45}
 #gv img{transition:transform .5s var(--sp),opacity .25s,filter .25s}
 #gv img.busy{opacity:.6;filter:blur(2px)}
-#gv.edit img{max-height:calc(100svh - 280px)}
+#gv.edit{padding:calc(env(safe-area-inset-top) + 58px) 16px calc(env(safe-area-inset-bottom) + 190px)}
+#gv.edit img{max-height:calc(100svh - 270px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
 #gv .gvBar{position:absolute;top:calc(env(safe-area-inset-top) + 6px);left:6px;right:8px;display:flex;align-items:center;gap:6px;height:48px}
 #gv .gvBar b{flex:1;min-width:0;font-size:15px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #gv .gvBar button{width:44px;height:44px;display:grid;place-items:center;flex:0 0 auto;color:var(--ink);border-radius:50%;transition:transform .15s var(--sp),opacity .2s}

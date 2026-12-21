@@ -1,6 +1,6 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.13.1';
+const VERSION = '2.14.0';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
@@ -423,10 +423,11 @@ async function openView(i, group){
   $('gvHint').textContent = can ? '' : s.kind==='vid' ? '동영상은 필터를 바꿀 수 없어요.' : s.strip ? '4컷 사진은 필터를 바꿀 수 없어요.' : '이 사진은 원본이 따로 없어서 필터를 바꿀 수 없어요.';
   $('gv').classList.toggle('edit', can); $('gv').classList.add('on');
   if (!can){ gvSync(); return; }
-  Object.assign(ED,{on:true, cam:shotCam(s)||'raw', mix:s.cfg.mix==null?1:s.cfg.mix, dirty:false, date:!!s.cfg.date, text:s.cfg.cap ? (s.cfg.capText||'') : ''});
-  $('gvFx').innerHTML = `<button data-c="raw"><i></i><span>원본</span></button>` + CAMS.map(o => `<button data-c="${o.id}"><i></i><span>${o.n}</span></button>`).join('');
+  Object.assign(ED,{on:true, cam:(shotCam(s)==='pure' ? 'raw' : shotCam(s))||'raw', mix:s.cfg.mix==null?1:s.cfg.mix, dirty:false, date:!!s.cfg.date, text:s.cfg.cap ? (s.cfg.capText||'') : ''});
+  const one = `<button data-c="raw"><i></i><span>원본</span></button>` + CAMS.filter(o => o.id!=='pure').map(o => `<button data-c="${o.id}"><i></i><span>${o.n}</span></button>`).join('');
+  $('gvFx').innerHTML = [0,1,2].map(k => one.replace(/<button /g, `<button data-k="${k}" `)).join('');
   edMark(); gvSync();
-  const cur = $('gvFx').querySelector('[aria-pressed="true"]'); if (cur) requestAnimationFrame(() => { cur.scrollIntoView({inline:'center',block:'nearest',behavior:'auto'}); fxLast = cur; [...$('gvFx').children].forEach(x => x.classList.toggle('ctr', x===cur)); });
+  const cur = $('gvFx').querySelector('[data-k="1"][aria-pressed="true"]'); if (cur) requestAnimationFrame(() => { cur.scrollIntoView({inline:'center',block:'nearest',behavior:'auto'}); fxLast = cur; [...$('gvFx').children].forEach(x => x.classList.toggle('ctr', x===cur)); });
   const job = gvJob;
   try{ await gvSources(s); }catch(e){ if (job===gvJob){ toast('원본을 열지 못했어요'); $('gv').classList.remove('edit'); ED.on = false; $('gvOk').hidden = true; } return; }
   if (job===gvJob) edThumbs(s, thumbTk = job);
@@ -463,11 +464,14 @@ function edMark(){ [...$('gvFx').children].forEach(b => { const on = b.dataset.c
 function optMark(){ const raw = ED.cam==='raw'; $('edOpt').classList.toggle('off', raw); $('edDate').setAttribute('aria-pressed', !raw && ED.date); $('edCap').setAttribute('aria-pressed', !raw && !!ED.text); $('edCap').querySelector('span').textContent = ED.text && !raw ? ED.text : '문구'; }
 async function edThumbs(s, job){
   try{ await LUT_READY }catch(e){}
-  for (const b of [...$('gvFx').children]){ if (!ED.on || job!==thumbTk) return; const id = b.dataset.c, im = b.querySelector('i');
-    try{ if (id==='raw'){ im.style.backgroundImage = `url(${gvRaw.toDataURL('image/jpeg',.8)})`; continue; }
+  const all = id => $('gvFx').querySelectorAll(`[data-c="${id}"] i`), put = (id, u) => all(id).forEach(x => x.style.backgroundImage = `url(${u})`);
+  const order = [...$('gvFx').querySelectorAll('[data-k="1"]')], c0 = order.findIndex(b => b.dataset.c===ED.cam);
+  if (c0 > 0) order.unshift(...order.splice(Math.max(0, c0-2)));  /* 가운데 근처부터 먼저 그림 */
+  for (const b of order){ if (!ED.on || job!==thumbTk) return; const id = b.dataset.c;
+    try{ if (id==='raw'){ put(id, gvRaw.toDataURL('image/jpeg',.8)); continue; }
       const cfg = edCfg(s, id, 1); cfg.date = false; cfg.cap = false;
       const cv = await withCfg(cfg, async () => renderRaw(gvRaw, gvRaw.width, gvRaw.height, s.cfg.zoom||1, 1, 220));
-      im.style.backgroundImage = `url(${cv.toDataURL('image/jpeg',.8)})`; }catch(e){}
+      put(id, cv.toDataURL('image/jpeg',.8)); }catch(e){}
     await new Promise(r => setTimeout(r, 0)); }
 }
 /* 사진을 좌우로 밀면 옆 필터로 */
@@ -475,7 +479,7 @@ async function edThumbs(s, job){
   im.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; });
   im.addEventListener('pointerup', e => { if (x0===null || !ED.on || !gvPv) return; const dx = e.clientX-x0, dy = e.clientY-y0; x0 = null;
     if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx)) return;
-    const bs = [...$('gvFx').children], i = bs.findIndex(b => b.dataset.c===ED.cam), j = i + (dx<0 ? 1 : -1);
+    const bs = [...$('gvFx').children], i = bs.indexOf(fxCenter()), j = i + (dx<0 ? 1 : -1);
     if (j>=0 && j<bs.length) bs[j].click(); });
   im.addEventListener('pointercancel', () => { x0 = null; });
 })();
@@ -487,8 +491,13 @@ function fxPick(id){ if (!ED.on || !gvPv || id===ED.cam) return; const s = S.sho
 function fxStrength(){ if (ED.cam==='raw') return; $('edRange').value = Math.round(ED.mix*100); $('edVal').textContent = Math.round(ED.mix*100); $('gvFx').hidden = true; $('edOpt').hidden = true; $('edStr').hidden = false; haptic('light'); }
 let fxLast = null, fxT = 0;
 $('gvFx').addEventListener('scroll', () => { if (!ED.on || !gvPv || $('gvFx').hidden) return; const b = fxCenter(); if (!b) return;
-  if (b!==fxLast){ fxLast = b; haptic('tick'); [...$('gvFx').children].forEach(x => x.classList.toggle('ctr', x===b)); }
-  clearTimeout(fxT); fxT = setTimeout(() => fxPick(b.dataset.c), 140); }, {passive:true});
+  if (b!==fxLast){ if (!fxLast || fxLast.dataset.c!==b.dataset.c) haptic('tick'); fxLast = b; [...$('gvFx').children].forEach(x => x.classList.toggle('ctr', x===b)); }
+  clearTimeout(fxT); fxT = setTimeout(() => { fxLoop(); fxPick(b.dataset.c); }, 140); }, {passive:true});
+/* 끝과 처음이 이어지게: 가운데 칸이 앞·뒤 묶음에 가면 같은 필터의 가운데 묶음으로 몰래 옮김 */
+function fxLoop(){ const g = $('gvFx'), b = fxCenter(); if (!b || b.dataset.k==='1') return;
+  const t = g.querySelector(`[data-k="1"][data-c="${b.dataset.c}"]`); if (!t) return;
+  const sn = g.style.scrollSnapType; g.style.scrollSnapType = 'none'; g.scrollLeft += t.offsetLeft - b.offsetLeft; g.style.scrollSnapType = sn;
+  fxLast = t; [...g.children].forEach(x => x.classList.toggle('ctr', x===t)); }
 $('gvFx').addEventListener('click', e => {
   const b = e.target.closest('[data-c]'); if (!b || !ED.on || !gvPv) return;
   if (fxCenter()===b){ if (b.dataset.c===ED.cam) fxStrength(); else fxPick(b.dataset.c); return; }

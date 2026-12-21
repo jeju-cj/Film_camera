@@ -115,8 +115,8 @@ const CAMS=[
  {id:'sepian',tag:'sepia lamp',night:1,theme:'흑백·세피아',n:'세피아 밤',sp:'깊은 그림자 · 갈색 톤',mood:'스탠드 불빛 하나만 남기고 나머지는 어둠에 맡긴 밤.',
   desc:'어두운 곳은 깊게, 불빛 닿은 곳은 따뜻한 갈색으로 남는 세피아예요. 조명이 낮은 카페, 늦은 저녁 식탁, 스탠드를 켠 방에서 찍어 보세요.',best:'밤 · 실내 조명 · 인물',
   ic:['slr','#5b3e2c','#3a3a3c'],f:'sepian',a:3/4,vig:.55,flash:0,soft:.15,leak:0,date:false,border:'none',grain:1.1},
- {id:'pure',tag:'no filter',theme:'기본',n:'맨눈',sp:'필터 없음',mood:'필터 없이, 있는 그대로.',
-  desc:'아무 효과 없이 찍어요. 나중에 필터 입히기로 다른 느낌을 골라도 돼요.',best:'기록 · 메모',
+ {id:'pure',tag:'no filter',theme:'기본',n:'일반',sp:'필터 없음',mood:'필터 없이, 눈에 보이는 그대로.',
+  desc:'아무 효과 없이 찍어요. 나중에 스튜디오에서 다른 필터를 입혀도 돼요.',best:'기록 · 메모',
   ic:['phone','#222','#444'],f:'pure',a:3/4,vig:0,flash:0,soft:0,leak:0,date:false,border:'none'}
 ];
 const BP={film:{l:.12,r:.12,t:.05,b:.05},instant:{l:.06,r:.06,t:.06,b:.26},white:{l:.05,r:.05,t:.05,b:.05},none:{l:0,r:0,t:0,b:0}};
@@ -141,6 +141,6 @@ function camSVG(ic){
 }
 
 // 2.3: 새 색표로 다시 만든 5종만 보여 줘요. 나머지 카메라는 다시 만들 때까지 목록에서만 빼 둬요(설정값은 그대로 남김).
-const ACTIVE=['print','pastel','cine','slide','tangerine','summer','once','snap','faded70','cinema70','cross','digi03','flash','studio'];
+const ACTIVE=['print','pastel','cine','slide','tangerine','summer','once','snap','faded70','cinema70','cross','digi03','flash','studio','pure'];
 for(let i=CAMS.length-1;i>=0;i--) if(!ACTIVE.includes(CAMS[i].id)) CAMS.splice(i,1);
 CAMS.sort((a,b)=>ACTIVE.indexOf(a.id)-ACTIVE.indexOf(b.id));

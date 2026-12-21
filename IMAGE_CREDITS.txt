@@ -25,3 +25,6 @@
 라이선스: https://creativecommons.org/licenses/by-sa/4.0/
 바꾼 점: 3:4 세로로 자르고 크기를 줄임. 바꾼 사진도 CC BY-SA 4.0을 따릅니다.
 원저작자가 이 앱을 보증하거나 후원한다는 뜻이 아닙니다.
+
+밤하늘 예시 사진 (photos/starlight.jpg)
+- starlight.jpg: "Steens Mountain at Night" — Bureau of Land Management (U.S.), Wikimedia Commons, public domain (PD-USGov-BLM) (https://commons.wikimedia.org/wiki/File:Steens_Mountain_at_Night_(9093324885).jpg), cropped to 3:4 and resized

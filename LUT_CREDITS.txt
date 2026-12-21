@@ -1,6 +1,6 @@
 그해, 제주 — 색표(luts.png) 출처와 변경 내역
 
-luts.png의 0, 2~11, 13번째 줄(0부터 셈)은
+luts.png의 0, 2~11, 13~18번째 줄(0부터 셈)은
 spektrafilm 필름 프로필(Andrea Volpato, https://github.com/andreavolpato/spektrafilm)을
 바탕으로 계산한 것으로, CC BY-SA 4.0 라이선스를 따릅니다.
 라이선스 전문: https://creativecommons.org/licenses/by-sa/4.0/
@@ -34,3 +34,10 @@ spektrafilm 필름 프로필(Andrea Volpato, https://github.com/andreavolpato/sp
 시청앞 혼술(12번째 줄)는 spectral_film_lut(Jan Lohse, MIT 라이선스, https://github.com/JanLohse/spectral_film_lut)의
 Kodak 5247 II 촬영 필름과 Kodak 5381 상영용 필름 자료로 계산했습니다(자료 파일을 읽어 자체 계산, 프로그램 코드는 쓰지 않음).
 라이선스 전문은 LICENSE-spectral_film_lut.txt에 있습니다.
+
+2.15 / 2.17 변경 (2026-12-21~22) — 14~18번째 줄도 spektrafilm 프로필 바탕, CC BY-SA 4.0
+- 한라산 눈꽃산행(14): kodak_portra_400 스캔 방식, 노출 +1.6, 톤 대비 0.85, 채널 보정(빨강 +0.018, 초록 +0.006, 파랑 -0.022).
+- 어승생의 눈썰매(15): fujifilm_provia_100f 반전 필름, 노출 +0.75, 회색 균형 보정 0.8.
+- 눈 오는 밤(16): kodak_vision3_500t 스캔 방식, 노출 +0.5, 톤 대비 1.05, 장면 조명 3700K, 채널 보정(빨강 -0.01, 초록 +0.004, 파랑 +0.018).
+- 칠성로 첫눈(17): kodak_portra_800_push1 → kodak_portra_endura 인화, 노출 +0.45, 대비 0.88.
+- 백록담 별빛(18): fujifilm_provia_100f 반전 필름, 노출 +0.55, 회색 균형 보정 0.8.

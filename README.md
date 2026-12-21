@@ -15,3 +15,4 @@
 
 만든 곳: 제주지점
 - 겨울 시즌 예시 사진 4장: 위키미디어 공용 Lcarrion88·Jaccoob23·W.carter·Famartin 사진(CC BY-SA 4.0)을 잘라 줄임. 자세한 출처는 IMAGE_CREDITS.txt
+- 백록담 별빛 예시 사진: 미국 토지관리국(BLM) "Steens Mountain at Night", 공공 저작물. 색은 spektrafilm Provia 100F 자료로 계산(CC BY-SA 4.0)

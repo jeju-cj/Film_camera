@@ -24,7 +24,7 @@ const FILM={
  sunny:{bal:[1.07,1.03,.9],sat:1.15,con:.2,lift:.04,gain:1.08,sh:[.01,.01,-.01],hi:[.05,.03,-.04],grain:.05,gs:600,hal:.1},
  pure:{bal:[1,1,1],sat:1,con:0,lift:0,gain:1,sh:[0,0,0],hi:[0,0,0],grain:0,gs:600,hal:0}
 };
-const THEMES=['겨울 시즌','필름 감성','빈티지','Y2K 디카','무드','흑백·세피아','기본'];
+const THEMES=['겨울 시즌','밤하늘','필름 감성','빈티지','Y2K 디카','무드','흑백·세피아','기본'];
 const CAMS=[
  {id:'snap',tag:'travel snap',theme:'빈티지',n:'올레 산책',sp:'자동 필름 카메라 · 밝은 노출',mood:'주머니에서 꺼내 대충 찍어도 여행 같은 한 장.',
   desc:'싼 컬러 필름을 밝게 찍어 스캔한 느낌이에요. 검정이 청록빛으로 뿌옇게 뜨고 대비는 순해요. 모서리는 어둡고 살짝 흐려서 작은 자동 카메라로 찍은 것 같아요. 실내에서는 노랗게 따뜻해져요.',best:'여행 · 산책 · 일상',
@@ -119,6 +119,10 @@ const CAMS=[
   desc:'아무 효과 없이 찍어요. 나중에 스튜디오에서 다른 필터를 입혀도 돼요.',best:'기록 · 메모',
   ic:['phone','#222','#444'],f:'pure',a:3/4,vig:0,flash:0,soft:0,leak:0,date:false,border:'none'},
  // 겨울 시즌: 눈 풍경 전용 (season:'winter' → 눈 결정 뱃지)
+ {id:'starlight',tag:'starry night',night:1,theme:'밤하늘',n:'백록담 별빛',sp:'천체용 슬라이드 필름 · 맑은 밤하늘',mood:'분화구 능선 위로 은하수가 쏟아지던 밤.',
+  desc:'천체 사진가들이 즐겨 쓰던 슬라이드 필름 자료로 계산했어요. 긴 노출에도 색이 덜 틀어져서 하늘은 까맣게 가라앉고 별은 하얗게 또렷해요. 별이 번지지 않게 빛 번짐과 흐림은 넣지 않았고, 입자는 별처럼 보이지 않게 아주 옅게 넣었어요.',best:'별 · 은하수 · 맑은 밤 산',
+  ic:['slr','#1b2233','#e8d48a'],f:'cool',a:2/3,vig:.14,flash:0,soft:0,leak:0,date:false,border:'none',
+  look:{row:18,vig:.14,grain:[.008,900,0]},bars:{warm:.2,sat:.55,con:.8,grain:.1,glow:0,vig:.3,flash:0}},
  {id:'snowday',tag:'winter day',season:'winter',theme:'겨울 시즌',n:'한라산 눈꽃산행',sp:'인물용 컬러 필름 · 넉넉한 노출',mood:'눈꽃 터널을 지나 윗세오름까지, 숨이 하얗던 날.',
   desc:'눈은 노출계가 회색으로 읽어서 그대로 찍으면 칙칙해져요. 그래서 맑은 날 눈 사진에 가장 많이 쓰는 인물용 컬러 필름을 한두 칸 넉넉히 노출해 스캔하는 방식으로 계산했어요. 눈은 포근한 크림빛, 그늘은 부드럽고 얼굴은 따뜻하게 나와요.',best:'눈 산행 · 설경 · 인물',
   ic:['range','#efe9df','#5d6b78'],f:'warm',a:2/3,vig:.08,flash:0,soft:.02,leak:0,date:false,border:'none',
@@ -162,6 +166,6 @@ function camSVG(ic){
 }
 
 // 2.3: 새 색표로 다시 만든 5종만 보여 줘요. 나머지 카메라는 다시 만들 때까지 목록에서만 빼 둬요(설정값은 그대로 남김).
-const ACTIVE=['print','pastel','cine','slide','tangerine','summer','once','snap','faded70','cinema70','cross','digi03','flash','studio','snowday','snowsled','snownight','snowcity','pure'];
+const ACTIVE=['print','pastel','cine','slide','tangerine','summer','once','snap','faded70','cinema70','cross','digi03','flash','studio','snowday','snowsled','snownight','snowcity','starlight','pure'];
 for(let i=CAMS.length-1;i>=0;i--) if(!ACTIVE.includes(CAMS[i].id)) CAMS.splice(i,1);
 CAMS.sort((a,b)=>ACTIVE.indexOf(a.id)-ACTIVE.indexOf(b.id));

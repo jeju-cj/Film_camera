@@ -1,6 +1,6 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.8.0';
+const VERSION = '2.9.0';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
@@ -172,7 +172,9 @@ async function font(f){ try{ await document.fonts.load(f) }catch(e){} }
 /* 찍을 때 설정을 남겨 두고, 다시 그릴 때 잠깐 그 설정으로 바꿔 그려요 */
 const CFG_KEYS = ['date','cap','leak','border','lcd','exp','mix','grainK','year','flash'];
 function snapCfg(zoom){ const o = {cam:C().id,zoom,capText:$('capText').value,when:Date.now()}; CFG_KEYS.forEach(k => o[k] = S[k]); return o; }
-async function withCfg(cfg, fn){
+let cfgLock = Promise.resolve();
+function withCfg(cfg, fn){ const run = cfgLock.then(() => withCfg1(cfg, fn)); cfgLock = run.catch(() => {}); return run; }
+async function withCfg1(cfg, fn){
   const keep = {cam:S.cam,mode:S.mode,when:S.when,capText:$('capText').value}; CFG_KEYS.forEach(k => keep[k] = S[k]);
   try{ const i = CAMS.findIndex(o => o.id===cfg.cam); if (i>=0) S.cam = i; S.mode = 'photo'; S.when = cfg.when;
     CFG_KEYS.forEach(k => { if (k in cfg) S[k] = cfg[k]; }); $('capText').value = cfg.capText||'';
@@ -343,12 +345,12 @@ function renderCams(enter){
   $('pDay').setAttribute('aria-pressed', S.pScene==='day'); $('pNight').setAttribute('aria-pressed', S.pScene==='night');
   requestAnimationFrame(renderPick);
 }
-function camOf(s){ const id = (s.cfg && s.cfg.cam) || ((s.name||'').match(/^film_(.+)_\d+\.\w+$/)||[])[1]; return CAMS.find(o => o.id===id) || null; }
+function camOf(s){ if (s.cfg && s.cfg.cam==='raw') return null; const id = (s.cfg && s.cfg.cam) || ((s.name||'').match(/^film_(.+)_\d+\.\w+$/)||[])[1]; return CAMS.find(o => o.id===id) || null; }
 function renderMy(){
-  $('myCount').textContent = S.shots.length ? `${S.shots.length}장 · 사진을 누르면 필터를 바꾸거나 지울 수 있어요` : '';
+  $('myCount').textContent = S.shots.length ? `${S.shots.length}장` : '';
   $('mg').innerHTML = S.shots.length ? S.shots.map((s,i) => s.kind==='vid'
     ? `<button data-i="${i}" class="in" style="animation-delay:${Math.min(i,20)*20}ms" aria-label="동영상 ${i+1}"><video src="${s.url}#t=0.1" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover"></video><span class="vd">동영상</span>${camOf(s)?`<span class="fn">${camOf(s).n}</span>`:''}</button>`
-    : `<button data-i="${i}" class="in" style="animation-delay:${Math.min(i,20)*20}ms;background-image:url(${s.url})" aria-label="찍은 사진 ${i+1}">${camOf(s)?`<span class="fn">${camOf(s).n}</span>`:''}</button>`).join('') : '<p>아직 찍은 사진이 없어요.</p>';
+    : `<button data-i="${i}" class="in" style="animation-delay:${Math.min(i,20)*20}ms;background-image:url(${s.url})" aria-label="찍은 사진 ${i+1}">${camOf(s)?`<span class="fn">${camOf(s).n}</span>`:(s.cfg&&s.cfg.cam==='raw'?'<span class="fn">필터 없음</span>':'')}</button>`).join('') : '<p>아직 찍은 사진이 없어요.</p>';
 }
 const bar = (k,v) => `<span>${k}</span><span class="bar"><i style="width:${Math.round(Math.max(.04,Math.min(1,v))*100)}%"></i></span>`;
 let dtIdx = 0;
@@ -390,51 +392,95 @@ $('detBack').onclick = closeDetail;
   d.addEventListener('pointerup', end); d.addEventListener('pointercancel', end); })();
 const closeSheets = () => document.querySelectorAll('.sheet.on').forEach(s => s.classList.remove('on'));
 
-/* 크게 보기: 입힌 필터 확인, 다른 필터로 바꾸기, 지우기 */
-let gi = 0, gvTry = null, gvJob = 0, gvSrcImg = null;
-function gvSetCam(id){ [...$('gvFx').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.c===id)); }
+/* 크게 보기 + 편집: 오른쪽 아래 편집 버튼 → 아래 필터 줄에서 고르기, 고른 필터를 한 번 더 누르면 강도 조절 */
+let gi = 0, gvJob = 0, gvFull = null, gvPv = null, gvRaw = null;
+const ED = {on:false, cam:null, mix:1, blob:null, url:null, dirty:false, t:0};
+const shotCam = s => s.cfg && s.cfg.cam==='raw' ? 'raw' : (camOf(s) ? camOf(s).id : null);
+const camName = id => id==='raw' ? '필터 없음' : ((CAMS.find(o => o.id===id)||{}).n || '');
 function openView(i){
   gi = i; const s = S.shots[i]; if (!s) return;
   const img = $('gvImg'); let v = $('gvVid');
   if (s.kind==='vid'){ img.hidden = true; if (!v){ v = document.createElement('video'); v.id='gvVid'; v.controls=true; v.playsInline=true; img.after(v); } v.hidden=false; v.src = s.url; }
   else { if (v){ v.pause(); v.hidden = true; } img.hidden = false; img.src = s.url; }
-  gvTry = null; gvSrcImg = null; gvJob++;
-  const c = camOf(s), can = s.kind==='img' && !!s.src && !!s.cfg;
-  $('gvCam').textContent = c ? `${c.n}로 찍었어요` : '';
-  $('gvApply').hidden = true; $('gvAsk').hidden = true; $('gvMain').hidden = false;
-  $('gvFx').hidden = !can;
-  if (can){ $('gvFx').innerHTML = CAMS.map(o => `<button data-c="${o.id}" aria-pressed="${!!c && o.id===c.id}">${camSVG(o.ic)}<span>${o.n}</span></button>`).join('');
-    const cur = $('gvFx').querySelector('[aria-pressed="true"]'); if (cur) cur.scrollIntoView({inline:'center',block:'nearest'}); }
-  $('gvHint').textContent = s.kind==='vid' ? '동영상은 필터를 바꿀 수 없어요.' : s.strip ? '4컷 사진은 필터를 바꿀 수 없어요.' : !can ? '이 사진은 원본이 따로 없어서 필터를 바꿀 수 없어요. 앞으로 찍거나 필터를 입히는 사진부터 바꿀 수 있어요.' : '아래에서 다른 필터를 누르면 원본에 새로 입혀 볼 수 있어요.';
-  $('gv').classList.add('on');
+  gvJob++; gvFull = gvPv = gvRaw = null; edReset();
+  const id = shotCam(s), can = s.kind==='img' && !!s.src && !!s.cfg;
+  $('gvCam').textContent = id ? (id==='raw' ? '필터 없이 저장한 사진' : `${camName(id)}${s.cfg && s.cfg.mix!=null && s.cfg.mix<.995 ? ` · 강도 ${Math.round(s.cfg.mix*100)}` : ''}`) : '';
+  $('gvEdit').hidden = !can; $('gvAsk').hidden = true; $('gvMain').hidden = false;
+  $('gvHint').textContent = s.kind==='vid' ? '동영상은 필터를 바꿀 수 없어요.' : s.strip ? '4컷 사진은 필터를 바꿀 수 없어요.' : !can ? '이 사진은 원본이 따로 없어서 필터를 바꿀 수 없어요. 앞으로 찍거나 필터를 입히는 사진부터 바꿀 수 있어요.' : '';
+  $('gv').classList.remove('edit'); $('gv').classList.add('on');
 }
-function closeView(){ const v = $('gvVid'); if (v) v.pause(); $('gv').classList.remove('on'); gvJob++; gvTry = null; }
-async function gvSource(s){ if (gvSrcImg) return gvSrcImg; const u = URL.createObjectURL(s.src); try{ const im = new Image(); await new Promise((ok,no) => { im.onload = ok; im.onerror = no; im.src = u; }); const c = mk(im.naturalWidth, im.naturalHeight); c.getContext('2d').drawImage(im,0,0); gvSrcImg = c; return c; } finally{ URL.revokeObjectURL(u); } }
-$('gvFx').addEventListener('click', async e => {
-  const b = e.target.closest('[data-c]'); const s = S.shots[gi]; if (!b || !s || !s.src) return;
-  const id = b.dataset.c, orig = camOf(s), job = ++gvJob; gvSetCam(id); haptic('light');
-  if (orig && id===orig.id){ $('gvImg').src = s.url; if (gvTry) URL.revokeObjectURL(gvTry.url); gvTry = null; $('gvApply').hidden = true; $('gvHint').textContent = '지금 입혀진 필터예요.'; return; }
-  $('gvHint').textContent = '새 필터를 입히는 중…'; $('gvImg').classList.add('busy');
-  try{ const src = await gvSource(s), nc = CAMS.find(o => o.id===id);
-    const cfg = {...s.cfg, cam:id, date:nc.date, leak:nc.leak>0, border:nc.border!=='none', cap:!!nc.cap, lcd:!!nc.lcd};
-    const blob = await withCfg(cfg, () => develop(src, src.width, src.height, s.cfg.zoom||1, true));
-    if (job!==gvJob){ return; }
-    if (gvTry) URL.revokeObjectURL(gvTry.url);
-    gvTry = {blob, url:URL.createObjectURL(blob), cfg, cam:nc}; $('gvImg').src = gvTry.url;
-    $('gvApply').hidden = false; $('gvApply').textContent = `${nc.n}로 바꾸기`; $('gvHint').textContent = '마음에 들면 바꾸기를 누르세요. 원본은 그대로 남아서 언제든 다시 바꿀 수 있어요.';
-  }catch(err){ if (job===gvJob) $('gvHint').textContent = '이 필터를 입히지 못했어요.'; }
+function edReset(){ if (ED.url) URL.revokeObjectURL(ED.url); Object.assign(ED,{on:false,cam:null,mix:1,blob:null,url:null,dirty:false}); $('edStr').hidden = true; $('gvFx').hidden = false; }
+function closeView(){ const v = $('gvVid'); if (v) v.pause(); $('gv').classList.remove('on','edit'); gvJob++; edReset(); }
+function scaled(src, L){ const k = Math.min(1, L/Math.max(src.width,src.height)), c = mk(Math.round(src.width*k), Math.round(src.height*k)); c.getContext('2d').drawImage(src,0,0,c.width,c.height); return c; }
+async function gvSources(s){
+  if (gvFull) return; const u = URL.createObjectURL(s.src);
+  try{ const im = new Image(); await new Promise((ok,no) => { im.onload = ok; im.onerror = no; im.src = u; }); const c = mk(im.naturalWidth, im.naturalHeight); c.getContext('2d').drawImage(im,0,0); gvFull = c; gvPv = scaled(c, 1100); gvRaw = scaled(c, 220); }
+  finally{ URL.revokeObjectURL(u); }
+}
+function edCfg(s, id, mix){ const nc = CAMS.find(o => o.id===id); if (!nc) return null;
+  const base = id===shotCam(s) ? {...s.cfg} : {...s.cfg, cam:id, date:nc.date, leak:nc.leak>0, border:nc.border!=='none', cap:!!nc.cap, lcd:!!nc.lcd};
+  base.mix = mix; return base; }
+async function edRender(full){
+  const s = S.shots[gi]; if (!s) return null;
+  if (ED.cam==='raw') return full ? s.src : await new Promise(r => gvPv.toBlob(r,'image/jpeg',.9));
+  const src = full ? gvFull : gvPv, cfg = edCfg(s, ED.cam, ED.mix);
+  return withCfg(cfg, () => develop(src, src.width, src.height, s.cfg.zoom||1, true));
+}
+async function edPreview(){
+  const job = ++gvJob; $('gvImg').classList.add('busy');
+  try{ const blob = await edRender(false); if (job!==gvJob || !blob) return;
+    if (ED.url) URL.revokeObjectURL(ED.url); ED.url = URL.createObjectURL(blob); $('gvImg').src = ED.url; }
+  catch(e){ if (job===gvJob) toast('이 필터를 입히지 못했어요'); }
   finally{ if (job===gvJob) $('gvImg').classList.remove('busy'); }
+}
+function edMark(){ [...$('gvFx').children].forEach(b => { const on = b.dataset.c===ED.cam; b.setAttribute('aria-pressed', on); b.classList.toggle('more', on && ED.cam!=='raw'); }); $('edName').textContent = camName(ED.cam); }
+async function edThumbs(s, job){
+  try{ await LUT_READY }catch(e){}
+  for (const b of [...$('gvFx').children]){ if (!ED.on) return; const id = b.dataset.c, im = b.querySelector('i');
+    try{ if (id==='raw'){ im.style.backgroundImage = `url(${gvRaw.toDataURL('image/jpeg',.8)})`; continue; }
+      const c = CAMS.find(o => o.id===id), cfg = edCfg(s, id, 1);
+      const cv = await withCfg(cfg, async () => renderRaw(gvRaw, gvRaw.width, gvRaw.height, s.cfg.zoom||1, 1, 220));
+      im.style.backgroundImage = `url(${cv.toDataURL('image/jpeg',.8)})`; }catch(e){}
+    await new Promise(r => setTimeout(r, 0)); }
+}
+$('gvEdit').onclick = async () => {
+  const s = S.shots[gi]; if (!s || !s.src) return; haptic('light');
+  const id0 = shotCam(s) || CAMS[0].id;
+  Object.assign(ED,{on:true, cam:id0, mix:s.cfg.mix==null?1:s.cfg.mix, dirty:false});
+  $('gvFx').innerHTML = `<button data-c="raw"><i></i><span>원본</span></button>` + CAMS.map(o => `<button data-c="${o.id}"><i></i><span>${o.n}</span></button>`).join('');
+  edMark(); $('gv').classList.add('edit'); $('gvHint').textContent = '';
+  const cur = $('gvFx').querySelector('[aria-pressed="true"]'); if (cur) setTimeout(() => cur.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'}), 60);
+  try{ await gvSources(s); }catch(e){ toast('원본을 열지 못했어요'); $('gv').classList.remove('edit'); ED.on = false; return; }
+  edThumbs(s, gvJob);
+};
+$('gvFx').addEventListener('click', e => {
+  const b = e.target.closest('[data-c]'); if (!b || !ED.on || !gvPv) return; const id = b.dataset.c;
+  if (id===ED.cam){ if (id!=='raw'){ $('edRange').value = Math.round(ED.mix*100); $('edVal').textContent = Math.round(ED.mix*100); $('gvFx').hidden = true; $('edStr').hidden = false; haptic('light'); } return; }
+  const s = S.shots[gi]; ED.cam = id; ED.mix = id===shotCam(s) && s.cfg.mix!=null ? s.cfg.mix : 1; ED.dirty = true; edMark(); haptic('light');
+  b.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'}); edPreview();
 });
-$('gvApply').onclick = () => { const s = S.shots[gi]; if (!s || !gvTry) return;
-  URL.revokeObjectURL(s.url); s.blob = gvTry.blob; s.url = gvTry.url; s.cfg = gvTry.cfg; s.name = `film_${gvTry.cam.id}_${String(s.id).split('-')[0]}.jpg`;
-  dbPut(s); if (APP && S.auto) saveToPhone(s, true);
-  $('gvCam').textContent = `${gvTry.cam.n}로 바꿨어요`; gvTry = null; $('gvApply').hidden = true; $('gvHint').textContent = '바꿨어요. 다른 필터도 언제든 다시 입힐 수 있어요.';
-  haptic('confirm'); renderMy(); setThumb(); };
-$('gvSave').addEventListener('click', async e => { e.preventDefault(); const s = S.shots[gi]; if (!s) return; const t = gvTry ? {...s, blob:gvTry.blob, url:gvTry.url, name:`film_${gvTry.cam.id}_${Date.now()}.jpg`} : s; if (await saveToPhone(t,false) && !APP){ $('gvHint').textContent = '받았어요.'; haptic('confirm'); } });
+let edT = 0;
+$('edRange').addEventListener('input', e => { ED.mix = e.target.value/100; ED.dirty = true; $('edVal').textContent = e.target.value; clearTimeout(edT); edT = setTimeout(edPreview, 90); });
+$('edStrOk').onclick = () => { $('edStr').hidden = true; $('gvFx').hidden = false; };
+$('edX').onclick = () => { const s = S.shots[gi]; gvJob++; edReset(); $('gvImg').classList.remove('busy'); if (s) $('gvImg').src = s.url; $('gv').classList.remove('edit'); };
+$('edOk').onclick = async () => {
+  const s = S.shots[gi]; if (!s) return;
+  if (!ED.dirty){ $('edX').onclick(); return; }
+  $('gvImg').classList.add('busy'); $('edName').textContent = '저장하는 중…'; const job = ++gvJob;
+  try{ const blob = await edRender(true); if (!blob) throw 0;
+    const cam = ED.cam, mix = ED.mix;
+    URL.revokeObjectURL(s.url); s.blob = blob; s.url = URL.createObjectURL(blob);
+    s.cfg = cam==='raw' ? {...s.cfg, cam:'raw'} : edCfg(s, cam, mix);
+    s.name = `film_${cam}_${String(s.id).split('-')[0]}.jpg`;
+    dbPut(s); if (APP && S.auto) saveToPhone(s, true);
+    haptic('confirm'); renderMy(); setThumb(); openView(gi); toast(cam==='raw' ? '필터를 뺐어요' : `${camName(cam)}${mix<.995?` · 강도 ${Math.round(mix*100)}`:''}로 바꿨어요`);
+  }catch(e){ if (job===gvJob){ toast('바꾸지 못했어요'); $('gvImg').classList.remove('busy'); edMark(); } }
+};
+$('gvSave').addEventListener('click', async e => { e.preventDefault(); const s = S.shots[gi]; if (!s) return; if (await saveToPhone(s,false) && !APP){ $('gvHint').textContent = '받았어요.'; haptic('confirm'); } });
 $('gvClose').onclick = closeView;
-$('gvDel').onclick = () => { $('gvMain').hidden = true; $('gvAsk').hidden = false; haptic('light'); };
-$('gvNo').onclick = () => { $('gvAsk').hidden = true; $('gvMain').hidden = false; };
-$('gvYes').onclick = () => { const s = S.shots.splice(gi,1)[0]; if (s){ dbDel(s.id); URL.revokeObjectURL(s.url); } if (gvTry){ URL.revokeObjectURL(gvTry.url); gvTry = null; } closeView(); renderMy(); setThumb(); toast('스튜디오에서 지웠어요'); };
+$('gvDel').onclick = () => { $('gvMain').hidden = true; $('gvEdit').hidden = true; $('gvAsk').hidden = false; haptic('light'); };
+$('gvNo').onclick = () => { $('gvAsk').hidden = true; $('gvMain').hidden = false; const s = S.shots[gi]; $('gvEdit').hidden = !(s && s.kind==='img' && s.src && s.cfg); };
+$('gvYes').onclick = () => { const s = S.shots.splice(gi,1)[0]; if (s){ dbDel(s.id); URL.revokeObjectURL(s.url); } closeView(); renderMy(); setThumb(); toast('스튜디오에서 지웠어요'); };
 function setThumb(){ const f = S.shots.find(s => s.kind==='img'); $('thumb').style.backgroundImage = f ? `url(${f.url})` : 'none'; }
 
 function readFile(f, cb){ const im = new Image(); im.onload = () => { const k = Math.min(1, 3000/Math.max(im.width,im.height)), c = mk(Math.round(im.width*k), Math.round(im.height*k)); c.getContext('2d').drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(im.src); cb(c); }; im.onerror = () => toast('사진을 열지 못했어요'); im.src = URL.createObjectURL(f); }

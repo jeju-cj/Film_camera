@@ -1,12 +1,13 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.9.0';
+const VERSION = '2.10.0';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
   mode:'photo',timer:0,mix:1,grainK:1,year:'now',facing:'environment',live:false,img:null,left:36,shots:[],busy:false,
   deck:false,tab:'cams',pScene:'day',pImg:null,hold:false,rec:null};
 const C = () => CAMS[S.cam];
+const SEL = {on:false, ids:new Set()};
 const aspect = () => S.mode==='cut' ? 4/3 : C().a;
 const border = () => S.mode==='cut' ? 'none' : S.border ? (C().border==='none' ? 'film' : C().border) : 'none';
 $('ver').textContent = 'v' + VERSION;
@@ -315,7 +316,7 @@ function closeDeck(){
 function setTab(t){
   S.tab = t; document.querySelectorAll('#deck .scr').forEach(e => e.classList.toggle('on', e.id===t));
   document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.s===t?'page':'false'));
-  if (t==='cams') renderCams(true); if (t==='my') renderMy(); if (t==='drop') renderDrop();
+  if (SEL.on && t!=='my') selEnd(); if (t==='cams') renderCams(true); if (t==='my') renderMy(); if (t==='drop') renderDrop();
 }
 (() => { const g = $('grab'), d = $('deck'); let y0 = null, dy = 0;
   g.addEventListener('pointerdown', e => { y0 = e.clientY; dy = 0; d.classList.add('drag'); g.setPointerCapture(e.pointerId); });
@@ -347,10 +348,10 @@ function renderCams(enter){
 }
 function camOf(s){ if (s.cfg && s.cfg.cam==='raw') return null; const id = (s.cfg && s.cfg.cam) || ((s.name||'').match(/^film_(.+)_\d+\.\w+$/)||[])[1]; return CAMS.find(o => o.id===id) || null; }
 function renderMy(){
-  $('myCount').textContent = S.shots.length ? `${S.shots.length}장` : '';
+  $('myCount').textContent = SEL.on ? (SEL.ids.size ? `${SEL.ids.size}장 선택` : '지울 사진을 고르세요. 손가락으로 쓸면 여러 장이 골라져요.') : S.shots.length ? `${S.shots.length}장` : '';
   $('mg').innerHTML = S.shots.length ? S.shots.map((s,i) => s.kind==='vid'
-    ? `<button data-i="${i}" class="in" style="animation-delay:${Math.min(i,20)*20}ms" aria-label="동영상 ${i+1}"><video src="${s.url}#t=0.1" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover"></video><span class="vd">동영상</span>${camOf(s)?`<span class="fn">${camOf(s).n}</span>`:''}</button>`
-    : `<button data-i="${i}" class="in" style="animation-delay:${Math.min(i,20)*20}ms;background-image:url(${s.url})" aria-label="찍은 사진 ${i+1}">${camOf(s)?`<span class="fn">${camOf(s).n}</span>`:(s.cfg&&s.cfg.cam==='raw'?'<span class="fn">필터 없음</span>':'')}</button>`).join('') : '<p>아직 찍은 사진이 없어요.</p>';
+    ? `<button data-i="${i}" data-id="${s.id}" class="in${SEL.ids.has(s.id)?' sel':''}" style="animation-delay:${Math.min(i,20)*20}ms" aria-label="동영상 ${i+1}"><video src="${s.url}#t=0.1" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover"></video><span class="vd">동영상</span><b class="ck"></b>${camOf(s)?`<span class="fn">${camOf(s).n}</span>`:''}</button>`
+    : `<button data-i="${i}" data-id="${s.id}" class="in${SEL.ids.has(s.id)?' sel':''}" style="animation-delay:${Math.min(i,20)*20}ms;background-image:url(${s.url})" aria-label="찍은 사진 ${i+1}"><b class="ck"></b>${camOf(s)?`<span class="fn">${camOf(s).n}</span>`:(s.cfg&&s.cfg.cam==='raw'?'<span class="fn">필터 없음</span>':'')}</button>`).join('') : '<p>아직 찍은 사진이 없어요.</p>';
 }
 const bar = (k,v) => `<span>${k}</span><span class="bar"><i style="width:${Math.round(Math.max(.04,Math.min(1,v))*100)}%"></i></span>`;
 let dtIdx = 0;
@@ -528,7 +529,41 @@ pc.addEventListener('contextmenu', e => e.preventDefault());
 $('pMore').onclick = () => openDetail(S.cam);
 $('dtGo').onclick = () => { pickCam(dtIdx); closeDetail(); closeDeck(); };
 $('aFile').onchange = e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; readFile(f, async c => { try{ await develop(c,c.width,c.height,1); haptic('confirm'); setTab('my'); openView(0); }catch(err){ toast('필터를 입히지 못했어요'); } }); };
-$('mg').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) openView(+b.dataset.i); });
+/* 스튜디오 선택: 꾹 누르면 선택 모드, 손가락으로 쓸면 여러 장, 바로 지우기 */
+function selSync(){
+  $('my').classList.toggle('selecting', SEL.on); $('selTools').hidden = !SEL.on; $('selAct').hidden = !SEL.on;
+  $('myTitle').textContent = SEL.on ? '선택' : '스튜디오';
+  $('selAll').textContent = SEL.ids.size && SEL.ids.size===S.shots.length ? '전체 해제' : '전체 선택';
+  $('selDel').disabled = !SEL.ids.size; $('selDel').querySelector('span').textContent = SEL.ids.size ? `${SEL.ids.size}장 지우기` : '지우기';
+  $('myCount').textContent = SEL.ids.size ? `${SEL.ids.size}장 선택` : '지울 사진을 고르세요. 손가락으로 쓸면 여러 장이 골라져요.';
+  document.querySelectorAll('#mg [data-id]').forEach(b => b.classList.toggle('sel', SEL.ids.has(b.dataset.id)));
+}
+function selStart(){ SEL.on = true; SEL.ids.clear(); selSync(); }
+function selEnd(){ SEL.on = false; SEL.ids.clear(); $('selAsk').hidden = true; selSync(); renderMy(); }
+function selSet(id, on){ if (!id) return; const had = SEL.ids.has(id); if (on && !had){ SEL.ids.add(id); haptic('tick'); } else if (!on && had){ SEL.ids.delete(id); haptic('tick'); } }
+(() => { const g = $('mg'); let lp = 0, x0 = 0, y0 = 0, drag = null, moved = false, eatClick = false;
+  const tileAt = (x,y) => { const el = document.elementFromPoint(x,y); return el && el.closest ? el.closest('#mg [data-id]') : null; };
+  const begin = (t) => { drag = {mode: !SEL.ids.has(t.dataset.id), last: t.dataset.id}; selSet(t.dataset.id, drag.mode); selSync(); };
+  g.addEventListener('pointerdown', e => { const t = e.target.closest('[data-id]'); if (!t) return; x0 = e.clientX; y0 = e.clientY; moved = false; eatClick = false; clearTimeout(lp);
+    if (SEL.on){ begin(t); eatClick = true; return; }
+    lp = setTimeout(() => { if (moved) return; selStart(); haptic('confirm'); begin(t); eatClick = true; }, 420); });
+  g.addEventListener('pointermove', e => { if (Math.hypot(e.clientX-x0, e.clientY-y0) > 10) moved = true;
+    if (!drag){ if (moved) clearTimeout(lp); return; }
+    const t = tileAt(e.clientX, e.clientY); if (t && t.dataset.id!==drag.last){ drag.last = t.dataset.id; selSet(t.dataset.id, drag.mode); selSync(); }
+    const pg = g.closest('.page'), r = pg.getBoundingClientRect(); if (e.clientY > r.bottom-70) pg.scrollTop += 14; else if (e.clientY < r.top+60) pg.scrollTop -= 14; });
+  const end = () => { clearTimeout(lp); drag = null; };
+  g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+  g.addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, {passive:false});
+  g.addEventListener('contextmenu', e => e.preventDefault());
+  g.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; if (eatClick || SEL.on){ eatClick = false; return; } openView(+b.dataset.i); });
+})();
+$('selCancel').onclick = selEnd;
+$('selAll').onclick = () => { if (SEL.ids.size===S.shots.length) SEL.ids.clear(); else S.shots.forEach(s => SEL.ids.add(s.id)); selSync(); };
+$('selDel').onclick = () => { if (!SEL.ids.size) return; $('selAskT').textContent = `사진 ${SEL.ids.size}장을 스튜디오에서 지울까요?`; $('selAsk').hidden = false; haptic('light'); };
+$('selNo').onclick = () => { $('selAsk').hidden = true; };
+$('selYes').onclick = () => { const n = SEL.ids.size;
+  for (let i = S.shots.length-1; i >= 0; i--){ const s = S.shots[i]; if (SEL.ids.has(s.id)){ S.shots.splice(i,1); dbDel(s.id); URL.revokeObjectURL(s.url); } }
+  haptic('confirm'); selEnd(); setThumb(); toast(`${n}장을 지웠어요`); };
 let sx = null;
 $('vbox').addEventListener('pointerdown', e => { sx = e.clientX; });
 $('vbox').addEventListener('pointerup', e => { if (sx===null || S.rec || S.busy) return; const dx = e.clientX-sx; sx = null; if (Math.abs(dx)<50) return; swapCam((S.cam+(dx<0?1:CAMS.length-1))%CAMS.length); });

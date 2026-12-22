@@ -28,7 +28,7 @@ let dbp = null;
 function db(){ return dbp || (dbp = new Promise((ok, no) => { const r = indexedDB.open('filmcam', 1);
   r.onupgradeneeded = () => r.result.createObjectStore('shots', {keyPath:'id'});
   r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); })); }
-async function dbPut(it){ try{ const d = await db(); d.transaction('shots','readwrite').objectStore('shots').put({id:it.id,kind:it.kind,blob:it.blob,name:it.name,t:it.t,src:it.src||null,cfg:it.cfg||null,strip:!!it.strip,gal:it.gal||null}) }catch(e){} }
+async function dbPut(it){ try{ const d = await db(); d.transaction('shots','readwrite').objectStore('shots').put({id:it.id,kind:it.kind,blob:it.blob,name:it.name,t:it.t,src:it.src||null,cfg:it.cfg||null,strip:!!it.strip}) }catch(e){} }
 async function dbDel(id){ try{ const d = await db(); d.transaction('shots','readwrite').objectStore('shots').delete(id) }catch(e){} }
 async function dbAll(){ try{ const d = await db(); return await new Promise(ok => { const q = d.transaction('shots').objectStore('shots').getAll(); q.onsuccess = () => ok(q.result||[]); q.onerror = () => ok([]); }) }catch(e){ return [] } }
 
@@ -36,7 +36,6 @@ async function dbAll(){ try{ const d = await db(); return await new Promise(ok =
 function blobToDataUrl(b){ return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); }); }
 const galName = it => { const d = new Date(it.t || Date.now()), p = n => String(n).padStart(2,'0');
   return `from제주_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}_${String(it.id||Date.now()).slice(-4)}.${it.kind==='vid'?(it.blob.type.includes('mp4')?'mp4':'webm'):'jpg'}`; };
-const galSig = it => `${it.blob ? it.blob.size : 0}:${JSON.stringify(it.cfg||{})}`;
 async function saveToPhone(it, quiet){
   if (APP && APP.saveFile){ try{ APP.saveFile(await blobToDataUrl(it.blob), galName(it), it.blob.type || (it.kind==='vid'?'video/webm':'image/jpeg'), !!quiet); return true }catch(e){ if (!quiet) toast('저장하지 못했어요'); return false } }
   if (DL){ try{ await DL.save({filename:galName(it),data:it.blob}); return true }catch(e){ return false } }
@@ -425,7 +424,7 @@ async function openView(i, group){
   else { if (v){ v.pause(); v.hidden = true; } img.hidden = false; img.src = s.url; }
   gvJob++; thumbTk = 0; gvFull = gvPv = gvRaw = null; edReset(); ED.group = group && group.length > 1 ? group : null;
   const can = editable(s);
-  $('gvAsk').hidden = true; $('gvOk').hidden = false; $('gvOk').disabled = false;
+  $('gvAsk').hidden = true; $('gvOk').hidden = !can; $('gvOk').disabled = false;
   $('gvHint').textContent = can ? '' : s.kind==='vid' ? '동영상은 필터를 바꿀 수 없어요.' : s.strip ? '4컷 사진은 필터를 바꿀 수 없어요.' : '이 사진은 원본이 따로 없어서 필터를 바꿀 수 없어요.';
   $('gv').classList.toggle('edit', can); $('gv').classList.add('on');
   if (!can){ gvSync(); return; }
@@ -526,51 +525,41 @@ $('edTxtOk').onclick = () => txtDone($('edTxtIn').value);
 $('edTxtDel').onclick = () => txtDone('');
 $('edTxtIn').addEventListener('keydown', e => { if (e.key==='Enter'){ e.preventDefault(); txtDone(e.target.value); } });
 let gvBusy = false;
-/* 저장: 고른 필터·강도를 스튜디오 사진에 입힘 */
+/* 저장 = 다른 이름으로 저장: 지금 보이는 필터·효과를 스튜디오에 새 사진으로 하나 더 담아요(원래 사진은 그대로) */
 $('gvOk').onclick = async () => {
-  if (gvBusy) return;
-  if (!ED.on || !ED.dirty){ /* 바꾼 게 없으면 지금 사진을 그대로 from제주 앨범에 */
-    const list = ED.group && ED.group.length > 1 ? gvGroup() : [S.shots[gi]].filter(Boolean); if (!list.length) return;
-    gvBusy = true; let n = 0, had = 0;
-    for (const s of list){ if (s.gal === galSig(s)){ had++; continue; } if (await saveToPhone(s, true)){ s.gal = galSig(s); dbPut(s); n++; } }
-    gvBusy = false;
-    if (n){ haptic('confirm'); renderMy(); toast(`${n>1?`${n}장을 `:''}from제주 앨범에 저장했어요`); }
-    else toast(had ? '이미 from제주 앨범에 있어요' : '저장하지 못했어요');
-    return;
-  }
-  const list = gvGroup().filter(editable); if (!list.length) return;
-  gvBusy = true; $('gvImg').classList.add('busy'); $('gvCam').textContent = '저장하는 중…'; const cam = ED.cam, mix = ED.mix, many = list.length > 1;
-  let n = 0;
+  if (gvBusy) return; const list = gvGroup().filter(editable); if (!list.length) return;
+  const dirty = ED.on && ED.dirty, cam = ED.cam, mix = ED.mix, many = list.length > 1;
+  gvBusy = true; $('gvImg').classList.add('busy'); $('gvCam').textContent = '저장하는 중…';
+  let n = 0; const made = [];
   for (const s of list){
-    try{ const blob = await renderFull(s, cam, mix, s===S.shots[gi] ? gvFull : null); if (!blob) continue;
-      URL.revokeObjectURL(s.url); s.blob = blob; s.url = URL.createObjectURL(blob);
-      s.cfg = cam==='raw' ? {...s.cfg, cam:'raw'} : edCfg(s, cam, mix);
-      s.name = `film_${cam}_${String(s.id).split('-')[0]}.jpg`;
-      if (await saveToPhone(s, true)) s.gal = galSig(s); dbPut(s); n++;
+    try{ const blob = dirty ? await renderFull(s, cam, mix, s===S.shots[gi] ? gvFull : null) : s.blob; if (!blob) continue;
+      const cfg = dirty ? (cam==='raw' ? {...s.cfg, cam:'raw'} : edCfg(s, cam, mix)) : {...s.cfg};
+      const id = Date.now()+'-'+Math.random().toString(36).slice(2,6), c = cfg.cam || shotCam(s) || 'raw';
+      const it = {id, kind:'img', blob, src:s.src, cfg, url:URL.createObjectURL(blob), name:`film_${c}_${id.split('-')[0]}.jpg`, t:Date.now()};
+      S.shots.unshift(it); dbPut(it); made.push(it); n++;
     }catch(e){}
   }
   gvBusy = false; $('gvImg').classList.remove('busy');
-  if (!n){ toast('바꾸지 못했어요'); gvSync(); return; }
+  if (!n){ toast('저장하지 못했어요'); gvSync(); return; }
   haptic('confirm'); renderMy(); setThumb();
-  const what = cam==='raw' ? '필터를 뺐어요' : `${camName(cam)}${mix<.995?` · 강도 ${Math.round(mix*100)}`:''}로 바꿨어요`;
-  if (many){ closeView(); if (SEL.on) selEnd(); toast(`${n}장을 ${what} · from제주 앨범에 저장`); }
-  else { openView(S.shots.indexOf(list[0])); toast(`${what} · from제주 앨범에 저장`); }
+  if (many){ closeView(); if (SEL.on) selEnd(); toast(`${n}장을 스튜디오에 새 사진으로 저장했어요`); }
+  else { openView(S.shots.indexOf(made[0])); toast('스튜디오에 새 사진으로 저장했어요'); }
 };
-/* 다운로드: 지금 보이는 결과를 폰 사진첩에 저장 */
+/* 다운로드: 지금 보이는 결과를 폰 사진첩 from제주 앨범에 저장(폰 앨범으로 가는 건 이것뿐) */
 $('gvDown').onclick = async () => {
   if (gvBusy) return; const s0 = S.shots[gi]; if (!s0) return;
   const list = ED.on ? gvGroup().filter(editable) : [s0]; gvBusy = true; let n = 0;
   if (ED.dirty) $('gvImg').classList.add('busy');
   for (const s of list){
     try{
-      if (!ED.on || !ED.dirty){ if (await saveToPhone(s, list.length>1)) n++; continue; }
+      if (!ED.on || !ED.dirty){ if (await saveToPhone(s, true)) n++; continue; }
       const blob = await renderFull(s, ED.cam, ED.mix, s===s0 ? gvFull : null); if (!blob) continue;
       const it = {kind:'img', blob, url:URL.createObjectURL(blob), name:`film_${ED.cam}_${Date.now()}.jpg`};
-      if (await saveToPhone(it, list.length>1)) n++; setTimeout(() => URL.revokeObjectURL(it.url), 4000);
+      if (await saveToPhone(it, true)) n++; setTimeout(() => URL.revokeObjectURL(it.url), 4000);
     }catch(e){}
   }
   gvBusy = false; $('gvImg').classList.remove('busy');
-  if (n){ haptic('confirm'); if (list.length>1 || !APP) toast(`${n>1?`${n}장을`:''}폰에 저장했어요`); }
+  if (n){ haptic('confirm'); toast(APP ? `${n>1?`${n}장을 `:''}from제주 앨범에 저장했어요` : `${n>1?`${n}장을 `:''}내려받았어요`); }
   else toast('저장하지 못했어요');
 };
 $('gvClose').onclick = closeView;

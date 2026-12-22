@@ -27,6 +27,7 @@ import java.io.OutputStream;
 
 /** 그해, 제주 웹앱 주소를 여는 앱. 기능은 웹 주소에서 받아 오므로 웹이 바뀌면 자동으로 바뀐다. */
 public class MainActivity extends Activity {
+    static final String ALBUM = "from제주";
     private static final String APP_URL = "https://jeju-cj.github.io/Film_camera/";
     private static final String APP_ORIGIN = "https://jeju-cj.github.io";
     private static final int PICK = 41, CAM = 42;
@@ -155,21 +156,34 @@ public class MainActivity extends Activity {
                 byte[] bytes = Base64.decode(dataUrl.substring(dataUrl.indexOf(',') + 1), Base64.DEFAULT);
                 boolean video = mime != null && mime.startsWith("video/");
                 OutputStream os;
+                // 사진·동영상 모두 사진첩의 "from제주" 앨범 하나로 모아요 (Pictures/from제주)
                 if (Build.VERSION.SDK_INT >= 29) {
                     ContentValues cv = new ContentValues();
+                    long now = System.currentTimeMillis();
                     cv.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
                     cv.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-                    cv.put(MediaStore.MediaColumns.RELATIVE_PATH, (video ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES) + "/from 제주");
+                    cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/" + ALBUM);
+                    cv.put(MediaStore.MediaColumns.DATE_TAKEN, now);
+                    cv.put(MediaStore.MediaColumns.IS_PENDING, 1);
                     Uri base = video ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
                     Uri u = getContentResolver().insert(base, cv);
                     os = getContentResolver().openOutputStream(u);
+                    os.write(bytes); os.close();
+                    ContentValues done = new ContentValues();
+                    done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                    getContentResolver().update(u, done, null, null);
+                    if (!quiet) runOnUiThread(() -> Toast.makeText(MainActivity.this, "from제주 앨범에 저장했어요", Toast.LENGTH_SHORT).show());
+                    return;
                 } else {
-                    File d = new File(Environment.getExternalStoragePublicDirectory(video ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES), "from 제주");
+                    File d = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), ALBUM);
                     d.mkdirs();
-                    os = new FileOutputStream(new File(d, name));
+                    File f = new File(d, name);
+                    os = new FileOutputStream(f);
+                    os.write(bytes); os.close();
+                    android.media.MediaScannerConnection.scanFile(MainActivity.this, new String[]{f.getAbsolutePath()}, new String[]{mime}, null);
+                    if (!quiet) runOnUiThread(() -> Toast.makeText(MainActivity.this, "from제주 앨범에 저장했어요", Toast.LENGTH_SHORT).show());
+                    return;
                 }
-                os.write(bytes); os.close();
-                if (!quiet) runOnUiThread(() -> Toast.makeText(MainActivity.this, "사진첩에 저장했어요", Toast.LENGTH_SHORT).show());
             } catch (Exception e) {
                 runOnUiThread(() -> Toast.makeText(MainActivity.this, "저장하지 못했어요", Toast.LENGTH_SHORT).show());
             }

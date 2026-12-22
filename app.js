@@ -1,6 +1,6 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.17.0';
+const VERSION = '2.18.0';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
@@ -11,7 +11,7 @@ const SEL = {on:false, ids:new Set(), copy:null};
 const aspect = () => S.mode==='cut' ? 4/3 : C().a;
 const border = () => S.mode==='cut' ? 'none' : S.border ? (C().border==='none' ? 'film' : C().border) : 'none';
 $('ver').textContent = 'v' + VERSION;
-if (APP) $('autoRow').hidden = false;
+/* 찍으면 바로 사진첩 저장은 없앴어요: 스튜디오에서 저장을 누른 사진만 from제주 앨범에 들어가요 */
 let DL = null; try{ window.claude?.use?.('downloads').then(d => { DL = d; }).catch(() => {}); }catch(e){}
 
 /* 진동: 앱에선 폰 진동, 브라우저에선 짧은 진동 */
@@ -28,16 +28,19 @@ let dbp = null;
 function db(){ return dbp || (dbp = new Promise((ok, no) => { const r = indexedDB.open('filmcam', 1);
   r.onupgradeneeded = () => r.result.createObjectStore('shots', {keyPath:'id'});
   r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); })); }
-async function dbPut(it){ try{ const d = await db(); d.transaction('shots','readwrite').objectStore('shots').put({id:it.id,kind:it.kind,blob:it.blob,name:it.name,t:it.t,src:it.src||null,cfg:it.cfg||null,strip:!!it.strip}) }catch(e){} }
+async function dbPut(it){ try{ const d = await db(); d.transaction('shots','readwrite').objectStore('shots').put({id:it.id,kind:it.kind,blob:it.blob,name:it.name,t:it.t,src:it.src||null,cfg:it.cfg||null,strip:!!it.strip,gal:it.gal||null}) }catch(e){} }
 async function dbDel(id){ try{ const d = await db(); d.transaction('shots','readwrite').objectStore('shots').delete(id) }catch(e){} }
 async function dbAll(){ try{ const d = await db(); return await new Promise(ok => { const q = d.transaction('shots').objectStore('shots').getAll(); q.onsuccess = () => ok(q.result||[]); q.onerror = () => ok([]); }) }catch(e){ return [] } }
 
 /* 사진첩에 저장 */
 function blobToDataUrl(b){ return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); }); }
+const galName = it => { const d = new Date(it.t || Date.now()), p = n => String(n).padStart(2,'0');
+  return `from제주_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}_${String(it.id||Date.now()).slice(-4)}.${it.kind==='vid'?(it.blob.type.includes('mp4')?'mp4':'webm'):'jpg'}`; };
+const galSig = it => `${it.blob ? it.blob.size : 0}:${JSON.stringify(it.cfg||{})}`;
 async function saveToPhone(it, quiet){
-  if (APP && APP.saveFile){ try{ APP.saveFile(await blobToDataUrl(it.blob), it.name, it.blob.type || (it.kind==='vid'?'video/webm':'image/jpeg'), !!quiet); return true }catch(e){ if (!quiet) toast('저장하지 못했어요'); return false } }
-  if (DL){ try{ await DL.save({filename:it.name,data:it.blob}); return true }catch(e){ return false } }
-  const a = document.createElement('a'); a.href = it.url; a.download = it.name; document.body.appendChild(a); a.click(); a.remove(); return true;
+  if (APP && APP.saveFile){ try{ APP.saveFile(await blobToDataUrl(it.blob), galName(it), it.blob.type || (it.kind==='vid'?'video/webm':'image/jpeg'), !!quiet); return true }catch(e){ if (!quiet) toast('저장하지 못했어요'); return false } }
+  if (DL){ try{ await DL.save({filename:galName(it),data:it.blob}); return true }catch(e){ return false } }
+  const a = document.createElement('a'); a.href = it.url; a.download = galName(it); document.body.appendChild(a); a.click(); a.remove(); return true;
 }
 
 let toastT;
@@ -161,7 +164,6 @@ async function addShot(blob, kind, c, extra){
   const id = Date.now()+'-'+Math.random().toString(36).slice(2,6);
   const it = {id,kind,blob,url:URL.createObjectURL(blob),name:`film_${c.id}_${id.split('-')[0]}.${kind==='vid'?(blob.type.includes('mp4')?'mp4':'webm'):'jpg'}`,t:Date.now(),...(extra||{})};
   S.shots.unshift(it); dbPut(it);
-  if (APP && S.auto) saveToPhone(it, true);
   return it;
 }
 function renderRaw(el, sw, sh, zoom, a, L){
@@ -414,7 +416,7 @@ function gvTitle(){ const s = S.shots[gi]; if (!s) return;
   if (ED.on){ $('gvCam').textContent = n + camName(ED.cam) + (ED.cam!=='raw' && ED.mix<.995 ? ` · ${Math.round(ED.mix*100)}` : ''); return; }
   const id = shotCam(s); $('gvCam').textContent = id ? (id==='raw' ? '필터 없음' : `${camName(id)}${s.cfg && s.cfg.mix!=null && s.cfg.mix<.995 ? ` · ${Math.round(s.cfg.mix*100)}` : ''}`) : '';
 }
-function gvSync(){ $('gvOk').disabled = !ED.dirty; gvTitle(); }
+function gvSync(){ $('gvOk').disabled = false; gvTitle(); }
 /* 사진을 열면 바로 필터 결과 화면: 아래 필터 줄, 오른쪽 위 삭제·저장·다운로드 */
 async function openView(i, group){
   gi = i; const s = S.shots[i]; if (!s) return;
@@ -423,7 +425,7 @@ async function openView(i, group){
   else { if (v){ v.pause(); v.hidden = true; } img.hidden = false; img.src = s.url; }
   gvJob++; thumbTk = 0; gvFull = gvPv = gvRaw = null; edReset(); ED.group = group && group.length > 1 ? group : null;
   const can = editable(s);
-  $('gvAsk').hidden = true; $('gvOk').hidden = !can;
+  $('gvAsk').hidden = true; $('gvOk').hidden = false; $('gvOk').disabled = false;
   $('gvHint').textContent = can ? '' : s.kind==='vid' ? '동영상은 필터를 바꿀 수 없어요.' : s.strip ? '4컷 사진은 필터를 바꿀 수 없어요.' : '이 사진은 원본이 따로 없어서 필터를 바꿀 수 없어요.';
   $('gv').classList.toggle('edit', can); $('gv').classList.add('on');
   if (!can){ gvSync(); return; }
@@ -433,7 +435,7 @@ async function openView(i, group){
   edMark(); gvSync();
   const cur = $('gvFx').querySelector('[data-k="1"][aria-pressed="true"]'); if (cur) requestAnimationFrame(() => { cur.scrollIntoView({inline:'center',block:'nearest',behavior:'auto'}); fxLast = cur; [...$('gvFx').children].forEach(x => x.classList.toggle('ctr', x===cur)); });
   const job = gvJob;
-  try{ await gvSources(s); }catch(e){ if (job===gvJob){ toast('원본을 열지 못했어요'); $('gv').classList.remove('edit'); ED.on = false; $('gvOk').hidden = true; } return; }
+  try{ await gvSources(s); }catch(e){ if (job===gvJob){ toast('원본을 열지 못했어요'); $('gv').classList.remove('edit'); ED.on = false; } return; }
   if (job===gvJob) edThumbs(s, thumbTk = job);
 }
 function edReset(){ if (ED.url) URL.revokeObjectURL(ED.url); Object.assign(ED,{on:false,cam:null,mix:1,blob:null,url:null,dirty:false,group:null,date:false,text:''}); $('edStr').hidden = true; $('edTxt').hidden = true; $('gvFx').hidden = false; $('edOpt').hidden = false; $('gvFx').innerHTML = ''; }
@@ -526,7 +528,17 @@ $('edTxtIn').addEventListener('keydown', e => { if (e.key==='Enter'){ e.preventD
 let gvBusy = false;
 /* 저장: 고른 필터·강도를 스튜디오 사진에 입힘 */
 $('gvOk').onclick = async () => {
-  if (!ED.on || !ED.dirty || gvBusy) return; const list = gvGroup().filter(editable); if (!list.length) return;
+  if (gvBusy) return;
+  if (!ED.on || !ED.dirty){ /* 바꾼 게 없으면 지금 사진을 그대로 from제주 앨범에 */
+    const list = ED.group && ED.group.length > 1 ? gvGroup() : [S.shots[gi]].filter(Boolean); if (!list.length) return;
+    gvBusy = true; let n = 0, had = 0;
+    for (const s of list){ if (s.gal === galSig(s)){ had++; continue; } if (await saveToPhone(s, true)){ s.gal = galSig(s); dbPut(s); n++; } }
+    gvBusy = false;
+    if (n){ haptic('confirm'); renderMy(); toast(`${n>1?`${n}장을 `:''}from제주 앨범에 저장했어요`); }
+    else toast(had ? '이미 from제주 앨범에 있어요' : '저장하지 못했어요');
+    return;
+  }
+  const list = gvGroup().filter(editable); if (!list.length) return;
   gvBusy = true; $('gvImg').classList.add('busy'); $('gvCam').textContent = '저장하는 중…'; const cam = ED.cam, mix = ED.mix, many = list.length > 1;
   let n = 0;
   for (const s of list){
@@ -534,15 +546,15 @@ $('gvOk').onclick = async () => {
       URL.revokeObjectURL(s.url); s.blob = blob; s.url = URL.createObjectURL(blob);
       s.cfg = cam==='raw' ? {...s.cfg, cam:'raw'} : edCfg(s, cam, mix);
       s.name = `film_${cam}_${String(s.id).split('-')[0]}.jpg`;
-      dbPut(s); if (APP && S.auto) saveToPhone(s, true); n++;
+      if (await saveToPhone(s, true)) s.gal = galSig(s); dbPut(s); n++;
     }catch(e){}
   }
   gvBusy = false; $('gvImg').classList.remove('busy');
   if (!n){ toast('바꾸지 못했어요'); gvSync(); return; }
   haptic('confirm'); renderMy(); setThumb();
   const what = cam==='raw' ? '필터를 뺐어요' : `${camName(cam)}${mix<.995?` · 강도 ${Math.round(mix*100)}`:''}로 바꿨어요`;
-  if (many){ closeView(); if (SEL.on) selEnd(); toast(`${n}장을 ${what}`); }
-  else { openView(S.shots.indexOf(list[0])); toast(what); }
+  if (many){ closeView(); if (SEL.on) selEnd(); toast(`${n}장을 ${what} · from제주 앨범에 저장`); }
+  else { openView(S.shots.indexOf(list[0])); toast(`${what} · from제주 앨범에 저장`); }
 };
 /* 다운로드: 지금 보이는 결과를 폰 사진첩에 저장 */
 $('gvDown').onclick = async () => {
@@ -663,7 +675,7 @@ $('pasteFab').onclick = async () => { const c = SEL.copy; if (!c || !SEL.ids.siz
   for (const s of list){
     try{ const cfg = cfgFor(s, c.cam, c.mix, c.date, c.text), blob = c.cam==='raw' ? await renderFull(s, 'raw') : await renderCfg(s, cfg); if (!blob) continue;
       URL.revokeObjectURL(s.url); s.blob = blob; s.url = URL.createObjectURL(blob); s.cfg = c.cam==='raw' ? {...s.cfg, cam:'raw'} : cfg;
-      s.name = `film_${c.cam}_${String(s.id).split('-')[0]}.jpg`; dbPut(s); if (APP && S.auto) saveToPhone(s, true); n++;
+      s.name = `film_${c.cam}_${String(s.id).split('-')[0]}.jpg`; dbPut(s); n++;
     }catch(e){}
   }
   delete $('pasteFab').dataset.busy; haptic('confirm'); selEnd(); setThumb();

@@ -1,6 +1,6 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.18.1';
+const VERSION = '2.19.0';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
@@ -153,7 +153,14 @@ requestAnimationFrame(loop);
 
 /* 셔터 소리: 기계식 셔터처럼 짧은 두 번 */
 let AC = null;
-function click(){ if (!S.snd) return; try{ AC = AC || new (window.AudioContext||window.webkitAudioContext)(); const sr = AC.sampleRate;
+/* 셔터 소리: 직접 합성해 둔 기계식 필름 카메라 소리(앞막·미러·뒷막·필름 감는 래칫). 못 불러오면 예전 짧은 소리 */
+let SHB = null, SHL = null;
+function loadShutter(){ if (SHL) return SHL; try{ AC = AC || new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return null; }
+  SHL = fetch('shutter.wav?v=1').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).then(b => { SHB = b; }).catch(() => {}); return SHL; }
+document.addEventListener('pointerdown', () => { loadShutter(); if (AC && AC.state==='suspended') AC.resume(); }, {once:true, capture:true});
+function click(){ if (!S.snd) return; try{ AC = AC || new (window.AudioContext||window.webkitAudioContext)(); if (AC.state==='suspended') AC.resume();
+  if (SHB){ const n = AC.createBufferSource(), g = AC.createGain(); g.gain.value = .9; n.buffer = SHB; n.connect(g); g.connect(AC.destination); n.start(); return; }
+  loadShutter(); const sr = AC.sampleRate;
   [0,.07].forEach((at,j) => { const b = AC.createBuffer(1,sr*.05,sr), d = b.getChannelData(0); for (let i=0;i<d.length;i++) d[i] = (Math.random()*2-1)*Math.pow(1-i/d.length,4)*(j?.6:1);
     const n = AC.createBufferSource(), f = AC.createBiquadFilter(); f.type='bandpass'; f.frequency.value = j?1800:3200; n.buffer = b; n.connect(f); f.connect(AC.destination); n.start(AC.currentTime+at); }); }catch(e){} }
 function beep(){ if (!S.snd) return; try{ AC = AC || new (window.AudioContext||window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 1320; g.gain.setValueAtTime(.06,AC.currentTime); g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+.12); o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime+.13); }catch(e){} }
@@ -418,7 +425,7 @@ function gvTitle(){ const s = S.shots[gi]; if (!s) return;
 function gvSync(){ $('gvOk').disabled = false; gvTitle(); }
 /* 사진을 열면 바로 필터 결과 화면: 아래 필터 줄, 오른쪽 위 삭제·저장·다운로드 */
 async function openView(i, group){
-  gi = i; const s = S.shots[i]; if (!s) return;
+  gi = i; const s = S.shots[i]; if (!s) return; zoomReset(false);
   const img = $('gvImg'); let v = $('gvVid');
   if (s.kind==='vid'){ img.hidden = true; if (!v){ v = document.createElement('video'); v.id='gvVid'; v.controls=true; v.playsInline=true; img.after(v); } v.hidden=false; v.src = s.url; }
   else { if (v){ v.pause(); v.hidden = true; } img.hidden = false; img.src = s.url; }
@@ -438,7 +445,7 @@ async function openView(i, group){
   if (job===gvJob) edThumbs(s, thumbTk = job);
 }
 function edReset(){ if (ED.url) URL.revokeObjectURL(ED.url); Object.assign(ED,{on:false,cam:null,mix:1,blob:null,url:null,dirty:false,group:null,date:false,text:''}); $('edStr').hidden = true; $('edTxt').hidden = true; $('gvFx').hidden = false; $('edOpt').hidden = false; $('gvFx').innerHTML = ''; }
-function closeView(){ const v = $('gvVid'); if (v) v.pause(); $('gv').classList.remove('on','edit'); $('gvAsk').hidden = true; gvJob++; edReset(); }
+function closeView(){ zoomReset(false); const v = $('gvVid'); if (v) v.pause(); $('gv').classList.remove('on','edit'); $('gvAsk').hidden = true; gvJob++; edReset(); }
 function scaled(src, L){ const k = Math.min(1, L/Math.max(src.width,src.height)), c = mk(Math.round(src.width*k), Math.round(src.height*k)); c.getContext('2d').drawImage(src,0,0,c.width,c.height); return c; }
 async function srcCanvas(s){ const u = URL.createObjectURL(s.src);
   try{ const im = new Image(); await new Promise((ok,no) => { im.onload = ok; im.onerror = no; im.src = u; }); const c = mk(im.naturalWidth, im.naturalHeight); c.getContext('2d').drawImage(im,0,0); return c; }
@@ -484,14 +491,40 @@ async function edThumbs(s, job){
       put(id, cv.toDataURL('image/jpeg',.8)); }catch(e){}
     await new Promise(r => setTimeout(r, 0)); }
 }
-/* 사진을 좌우로 밀면 옆 필터로 */
-(() => { let x0 = null, y0 = 0; const im = $('gvImg');
-  im.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; });
-  im.addEventListener('pointerup', e => { if (x0===null || !ED.on || !gvPv) return; const dx = e.clientX-x0, dy = e.clientY-y0; x0 = null;
+/* 결과 사진: 두 손가락으로 확대·축소, 확대한 채로 끌어서 이동, 두 번 톡 치면 확대/원래대로.
+   확대하지 않았을 때만 좌우로 밀어 옆 필터로 */
+const ZM = {s:1, x:0, y:0};
+function zoomApply(anim){ const im = $('gvImg'), z = ZM.s > 1.001 || ZM.x || ZM.y; im.style.transition = anim ? 'transform .28s cubic-bezier(.32,.72,0,1),opacity .25s,filter .25s' : (z ? 'none' : '');
+  if (anim && !z) setTimeout(() => { if (!(ZM.s > 1.001)) im.style.transition = ''; }, 320);
+  im.style.transform = ZM.s > 1.001 || ZM.x || ZM.y ? `translate(${ZM.x}px,${ZM.y}px) scale(${ZM.s})` : ''; $('gv').classList.toggle('zoomed', ZM.s > 1.001); }
+function zoomReset(anim){ ZM.s = 1; ZM.x = 0; ZM.y = 0; zoomApply(anim); }
+(() => { const im = $('gvImg'), P = new Map(); im.draggable = false; let g = null, x0 = null, y0 = 0, multi = false, lastTap = 0, lastXY = [0,0];
+  const box = () => { const r = im.getBoundingClientRect(); /* 확대 전 자리와 크기 */
+    const w = r.width/ZM.s, h = r.height/ZM.s; return {cx: r.left + r.width/2 - ZM.x, cy: r.top + r.height/2 - ZM.y, w, h}; };
+  const clampT = b => { const mx = Math.max(0,(ZM.s-1)*b.w/2), my = Math.max(0,(ZM.s-1)*b.h/2); ZM.x = Math.min(mx, Math.max(-mx, ZM.x)); ZM.y = Math.min(my, Math.max(-my, ZM.y)); };
+  const mid = () => { const v = [...P.values()]; return [(v[0][0]+v[1][0])/2, (v[0][1]+v[1][1])/2, Math.hypot(v[0][0]-v[1][0], v[0][1]-v[1][1])]; };
+  im.addEventListener('pointerdown', e => { if (im.hidden) return; im.setPointerCapture && im.setPointerCapture(e.pointerId); P.set(e.pointerId,[e.clientX,e.clientY]);
+    if (P.size === 1){ x0 = e.clientX; y0 = e.clientY; multi = false; g = {mode:'pan', p:[e.clientX,e.clientY], t:[ZM.x,ZM.y]}; }
+    else if (P.size === 2){ multi = true; const [mx,my,d] = mid(), b = box(); g = {mode:'pinch', d0:d||1, s0:ZM.s, b, u:[(mx-b.cx-ZM.x)/ZM.s, (my-b.cy-ZM.y)/ZM.s]}; } });
+  im.addEventListener('pointermove', e => { if (!P.has(e.pointerId)) return; P.set(e.pointerId,[e.clientX,e.clientY]); if (!g) return;
+    if (g.mode==='pinch' && P.size >= 2){ const [mx,my,d] = mid(); ZM.s = Math.min(5, Math.max(1, g.s0*d/g.d0));
+      ZM.x = mx - g.b.cx - ZM.s*g.u[0]; ZM.y = my - g.b.cy - ZM.s*g.u[1]; clampT(g.b); zoomApply(false); }
+    else if (g.mode==='pan' && P.size === 1 && ZM.s > 1.001){ ZM.x = g.t[0] + e.clientX - g.p[0]; ZM.y = g.t[1] + e.clientY - g.p[1]; clampT(box()); zoomApply(false); } });
+  const end = e => { if (!P.has(e.pointerId)) return; P.delete(e.pointerId);
+    if (P.size === 1){ const [p] = [...P.values()]; g = {mode:'pan', p, t:[ZM.x,ZM.y]}; return; }
+    if (P.size) return; g = null; if (ZM.s < 1.04) zoomReset(true);
+    if (e.type !== 'pointerup' || x0 === null) return;
+    const dx = e.clientX-x0, dy = e.clientY-y0; x0 = null;
+    if (!multi && Math.abs(dx) < 10 && Math.abs(dy) < 10){ const now = Date.now();
+      if (now - lastTap < 300 && Math.hypot(e.clientX-lastXY[0], e.clientY-lastXY[1]) < 40){ lastTap = 0;
+        if (ZM.s > 1.001) zoomReset(true); else { const b = box(); ZM.s = 2.5; ZM.x = -(e.clientX-b.cx)*(ZM.s-1); ZM.y = -(e.clientY-b.cy)*(ZM.s-1); clampT(b); zoomApply(true); }
+        return; }
+      lastTap = now; lastXY = [e.clientX, e.clientY]; return; }
+    if (multi || ZM.s > 1.001 || !ED.on || !gvPv) return;
     if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx)) return;
     const bs = [...$('gvFx').children], i = bs.indexOf(fxCenter()), j = i + (dx<0 ? 1 : -1);
-    if (j>=0 && j<bs.length) bs[j].click(); });
-  im.addEventListener('pointercancel', () => { x0 = null; });
+    if (j>=0 && j<bs.length) bs[j].click(); };
+  im.addEventListener('pointerup', end); im.addEventListener('pointercancel', end);
 })();
 /* 필터 줄 = 가운데 고정 다이얼: 손가락으로 밀어 가운데 칸에 온 필터를 바로 입힘, 눌러도 가운데로 와서 입힘 */
 function fxCenter(){ const g = $('gvFx'), r = g.getBoundingClientRect(), cx = r.left + r.width/2; let best = null, d = 1e9;

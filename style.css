@@ -321,7 +321,9 @@ h2.t{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:6px 0 2px}
 .fxMark{position:absolute;left:50%;top:1px;width:82px;height:calc(100% - 2px);margin-left:-41px;border:2px solid var(--acc);border-radius:9px;pointer-events:none;box-shadow:0 0 0 999px rgba(0,0,0,0) ;z-index:2}
 .fxMark::after{content:"";position:absolute;left:50%;top:-9px;margin-left:-4px;border:4px solid transparent;border-top:5px solid var(--acc)}
 .fxWrap:has(#gvFx[hidden]) .fxMark{display:none}
-#gvImg{touch-action:pan-y}
+#gvImg{touch-action:none;transform-origin:50% 50%;will-change:transform;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#gv{overflow:hidden}
+#gv.zoomed .gvBar,#gv.zoomed .edBar{transition:opacity .2s}
 .snowb{display:inline-block;width:.95em;height:.95em;margin-left:.28em;vertical-align:-.1em;color:#9fd3ff;flex:none}
 .gvFx button span .snowb,.cg button span .snowb,#mg .fn .snowb{width:1em;height:1em;margin-left:.2em}
 /* 겨울 시즌 배지: 카메라 그림 오른쪽 위 */

@@ -371,3 +371,5 @@ h2.t{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:6px 0 2px}
 #prog.ok .ck,#prog.err .x{display:block;animation:ppop .35s var(--sp)}
 @keyframes pspin{to{transform:rotate(360deg)}}
 @keyframes ppop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+#gvMixTop{position:fixed;z-index:3;pointer-events:none;object-fit:contain;transform:none!important;transition:none!important;max-width:none!important;max-height:none!important}
+#gvMixTop[hidden]{display:none}

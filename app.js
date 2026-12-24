@@ -1,6 +1,6 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.22.0';
+const VERSION = '2.22.1';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {capPos:null,capFont:'pen',capColor:'auto',capShadow:'soft',cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
@@ -440,6 +440,7 @@ const closeSheets = () => document.querySelectorAll('.sheet.on').forEach(s => s.
 /* 크게 보기 + 편집: 오른쪽 아래 편집 버튼 → 아래 필터 줄에서 고르기, 고른 필터를 한 번 더 누르면 강도 조절 */
 let thumbTk = 0, gi = 0, gvJob = 0, gvFull = null, gvPv = null, gvRaw = null;
 const ED = {on:false, cam:null, mix:1, blob:null, url:null, dirty:false, t:0, group:null, date:false, text:'', font:'pen', color:'auto', shadow:'soft', pos:null, placing:false};
+const MX = {on:false, job:0, u0:null, u1:null}; // 강도 막대 실시간 겹치기 상태
 const shotCam = s => s.cfg && s.cfg.cam==='raw' ? 'raw' : (camOf(s) ? camOf(s).id : null);
 const camName = id => id==='raw' ? '필터 없음' : ((CAMS.find(o => o.id===id)||{}).n || '');
 function editable(s){ return !!(s && s.kind==='img' && s.src && s.cfg && !s.strip); }
@@ -476,7 +477,7 @@ async function openView(i, group){
   try{ await gvSources(s); }catch(e){ if (job===gvJob){ toast('원본을 열지 못했어요'); $('gv').classList.remove('edit'); ED.on = false; } return; }
   if (job===gvJob) edThumbs(s, thumbTk = job);
 }
-function edReset(){ if (ED.url) URL.revokeObjectURL(ED.url); Object.assign(ED,{on:false,cam:null,mix:1,blob:null,url:null,dirty:false,group:null,date:false,text:'',font:'pen',color:'auto',shadow:'soft',pos:null,placing:false}); if ($('capOv')) $('capOv').hidden = true; $('gv').classList.remove('cap'); $('edStr').hidden = true; $('edTxt').hidden = true; $('gvFx').hidden = false; $('edOpt').hidden = false; $('gvFx').innerHTML = ''; }
+function edReset(){ if (ED.url) URL.revokeObjectURL(ED.url); Object.assign(ED,{on:false,cam:null,mix:1,blob:null,url:null,dirty:false,group:null,date:false,text:'',font:'pen',color:'auto',shadow:'soft',pos:null,placing:false}); if ($('capOv')) $('capOv').hidden = true; MX.job++; mixDrop(); $('gv').classList.remove('cap'); $('edStr').hidden = true; $('edTxt').hidden = true; $('gvFx').hidden = false; $('edOpt').hidden = false; $('gvFx').innerHTML = ''; }
 function closeView(){ zoomReset(false); const v = $('gvVid'); if (v) v.pause(); $('gv').classList.remove('on','edit'); $('gvAsk').hidden = true; gvJob++; edReset(); }
 function scaled(src, L){ const k = Math.min(1, L/Math.max(src.width,src.height)), c = mk(Math.round(src.width*k), Math.round(src.height*k)); c.getContext('2d').drawImage(src,0,0,c.width,c.height); return c; }
 async function srcCanvas(s){ const u = URL.createObjectURL(s.src);
@@ -497,10 +498,10 @@ async function renderFull(s, cam, mix, c){
   c = c || await srcCanvas(s);
   return withCfg(edCfg(s, cam, mix), () => develop(c, c.width, c.height, s.cfg.zoom||1, true));
 }
-async function edRender(){
+async function edRender(m){ if (m==null) m = ED.mix;
   const s = S.shots[gi]; if (!s) return null;
   if (ED.cam==='raw') return await new Promise(r => rawCrop(gvPv, s).toBlob(r,'image/jpeg',.9));
-  return withCfg(edCfg(s, ED.cam, ED.mix), () => develop(gvPv, gvPv.width, gvPv.height, s.cfg.zoom||1, true));
+  return withCfg(edCfg(s, ED.cam, m), () => develop(gvPv, gvPv.width, gvPv.height, s.cfg.zoom||1, true));
 }
 async function edPreview(){
   const job = ++gvJob; $('gvImg').classList.add('busy');
@@ -552,7 +553,7 @@ function zoomReset(anim){ ZM.s = 1; ZM.x = 0; ZM.y = 0; zoomApply(anim); }
         if (ZM.s > 1.001) zoomReset(true); else { const b = box(); ZM.s = 2.5; ZM.x = -(e.clientX-b.cx)*(ZM.s-1); ZM.y = -(e.clientY-b.cy)*(ZM.s-1); clampT(b); zoomApply(true); }
         return; }
       lastTap = now; lastXY = [e.clientX, e.clientY]; return; }
-    if (multi || ZM.s > 1.001 || !ED.on || !gvPv) return;
+    if (multi || ZM.s > 1.001 || !ED.on || !gvPv || !$('edStr').hidden) return;
     if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx)) return;
     const bs = [...$('gvFx').children], i = bs.indexOf(fxCenter()), j = i + (dx<0 ? 1 : -1);
     if (j>=0 && j<bs.length) bs[j].click(); };
@@ -563,7 +564,18 @@ function fxCenter(){ const g = $('gvFx'), r = g.getBoundingClientRect(), cx = r.
   for (const b of g.children){ const q = b.getBoundingClientRect(), k = Math.abs(q.left + q.width/2 - cx); if (k < d){ d = k; best = b; } } return best; }
 function fxPick(id){ if (!ED.on || !gvPv || id===ED.cam) return; const s = S.shots[gi];
   ED.cam = id; ED.mix = id===shotCam(s) && s.cfg.mix!=null ? s.cfg.mix : 1; ED.dirty = true; edMark(); gvSync(); edPreview(); }
-function fxStrength(){ if (ED.cam==='raw') return; $('edRange').value = Math.round(ED.mix*100); $('edVal').textContent = Math.round(ED.mix*100); $('gvFx').hidden = true; $('edOpt').hidden = true; $('edStr').hidden = false; haptic('light'); }
+/* 강도 막대 실시간: 막대를 열 때 0%와 100% 결과를 한 번씩 미리 그려 두고, 움직이는 동안은 두 장을 겹쳐 비율만 바꿔요(필터는 원본과 결과를 그 비율로 섞는 방식이라 결과가 같아요) */
+function mixPlace(){ const t = $('gvMixTop'); if (!MX.on) return; const r = $('gvImg').getBoundingClientRect();
+  Object.assign(t.style, {left:r.left+'px', top:r.top+'px', width:r.width+'px', height:r.height+'px', opacity:ED.mix}); }
+async function mixPrep(){ if (ED.cam==='raw' || !S.shots[gi]) return; zoomReset(false); const job = ++MX.job;
+  try{ const b0 = await edRender(0), b1 = await edRender(1); if (job!==MX.job || !b0 || !b1 || $('edStr').hidden) return;
+    mixDrop(); MX.u0 = URL.createObjectURL(b0); MX.u1 = URL.createObjectURL(b1); const t = $('gvMixTop');
+    await new Promise(ok => { t.onload = ok; t.onerror = ok; t.src = MX.u1; });
+    if (job!==MX.job || $('edStr').hidden) return; gvJob++; $('gvImg').src = MX.u0; MX.on = true; t.hidden = false; mixPlace(); }catch(e){} }
+function mixDrop(){ MX.on = false; const t = $('gvMixTop'); t.hidden = true; t.removeAttribute('src'); if (MX.u0) URL.revokeObjectURL(MX.u0); if (MX.u1) URL.revokeObjectURL(MX.u1); MX.u0 = MX.u1 = null; }
+async function mixEnd(){ MX.job++; if (!MX.on){ mixDrop(); return; } await edPreview(); mixDrop(); }
+window.addEventListener('resize', () => requestAnimationFrame(mixPlace));
+function fxStrength(){ if (ED.cam==='raw') return; mixPrep(); $('edRange').value = Math.round(ED.mix*100); $('edVal').textContent = Math.round(ED.mix*100); $('gvFx').hidden = true; $('edOpt').hidden = true; $('edStr').hidden = false; haptic('light'); }
 let fxLast = null, fxT = 0;
 $('gvFx').addEventListener('scroll', () => { if (!ED.on || !gvPv || $('gvFx').hidden) return; const b = fxCenter(); if (!b) return;
   if (b!==fxLast){ if (!fxLast || fxLast.dataset.c!==b.dataset.c) haptic('tick'); fxLast = b; [...$('gvFx').children].forEach(x => x.classList.toggle('ctr', x===b)); }
@@ -579,8 +591,9 @@ $('gvFx').addEventListener('click', e => {
   b.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'});
 });
 let edT = 0;
-$('edRange').addEventListener('input', e => { ED.mix = e.target.value/100; ED.dirty = true; $('edVal').textContent = e.target.value; gvSync(); clearTimeout(edT); edT = setTimeout(edPreview, 90); });
-$('edStrOk').onclick = () => { $('edStr').hidden = true; $('gvFx').hidden = false; $('edOpt').hidden = false; };
+$('edRange').addEventListener('input', e => { ED.mix = e.target.value/100; ED.dirty = true; $('edVal').textContent = e.target.value; gvSync();
+  if (MX.on){ $('gvMixTop').style.opacity = ED.mix; return; } clearTimeout(edT); edT = setTimeout(edPreview, 90); });
+$('edStrOk').onclick = () => { $('edStr').hidden = true; $('gvFx').hidden = false; $('edOpt').hidden = false; mixEnd(); };
 /* 날짜·문구: 필터와 따로 켜고 끔 */
 const rawNote = () => { if (ED.cam!=='raw') return false; toast('원본에는 넣을 수 없어요. 필터를 먼저 골라 주세요'); return true; };
 $('edDate').onclick = () => { if (!ED.on || !gvPv || rawNote()) return; ED.date = !ED.date; ED.dirty = true; optMark(); gvSync(); haptic('tick'); edPreview(); };

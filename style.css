@@ -359,3 +359,15 @@ h2.t{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:6px 0 2px}
 #capOv .rot::after{content:'';position:absolute;left:5px;top:5px;width:12px;height:12px;border:2px solid #ff9a3c;border-right-color:transparent;border-radius:50%}
 #gv.edit.cap img{max-height:calc(100svh - 440px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
 #gv.edit.cap{padding-bottom:calc(env(safe-area-inset-bottom) + 350px)}
+
+/* 저장·다운로드 진행 표시 */
+#prog{position:fixed;left:50%;top:50%;z-index:80;transform:translate(-50%,-50%) scale(.92);min-width:180px;max-width:80vw;padding:18px 22px 16px;border-radius:20px;background:rgba(28,28,30,.86);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);color:#fff;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;font-weight:600;font-size:15px;line-height:1.35;opacity:0;transition:opacity .22s,transform .3s var(--sp);pointer-events:none;box-shadow:0 10px 40px rgba(0,0,0,.45)}
+#prog[hidden]{display:none}
+#prog.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#prog .spin{width:30px;height:30px;border-radius:50%;border:3px solid rgba(255,255,255,.22);border-top-color:#ff9a3c;animation:pspin .8s linear infinite}
+#prog svg{width:34px;height:34px;display:none}
+#prog .ck{color:#4cd964}#prog .x{color:#ff6b5e}
+#prog.ok .spin,#prog.err .spin{display:none}
+#prog.ok .ck,#prog.err .x{display:block;animation:ppop .35s var(--sp)}
+@keyframes pspin{to{transform:rotate(360deg)}}
+@keyframes ppop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}

@@ -1,6 +1,6 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.21.2';
+const VERSION = '2.21.3';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {capPos:null,capFont:'pen',capColor:'auto',capShadow:'soft',cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
@@ -657,13 +657,17 @@ $('edTxtIn').addEventListener('input', capPlace); window.addEventListener('resiz
 $('edTxtDel').onclick = () => txtDone('');
 $('edTxtIn').addEventListener('keydown', e => { if (e.key==='Enter'){ e.preventDefault(); txtDone(e.target.value); } });
 let gvBusy = false;
+/* 저장·다운로드 진행 표시: 화면 한가운데(사진 보기 위에도) '…하는 중' → '완료' */
+let progT;
+function prog(t, state){ const e = $('prog'); clearTimeout(progT); e.className = 'on ' + (state||'run'); e.querySelector('span').textContent = t; e.hidden = false;
+  if (state){ haptic(state==='ok' ? 'confirm' : 'light'); progT = setTimeout(() => { e.classList.remove('on'); setTimeout(() => { if (!e.classList.contains('on')) e.hidden = true; }, 260); }, state==='ok' ? 1600 : 2200); } }
 /* 저장 = 다른 이름으로 저장: 지금 보이는 필터·효과를 스튜디오에 새 사진으로 하나 더 담아요(원래 사진은 그대로) */
 $('gvOk').onclick = async () => {
   if (gvBusy) return; const list = gvGroup().filter(editable); if (!list.length) return;
   const dirty = ED.on && ED.dirty, cam = ED.cam, mix = ED.mix, many = list.length > 1;
-  gvBusy = true; $('gvImg').classList.add('busy'); $('gvCam').textContent = '저장하는 중…';
+  gvBusy = true; $('gvImg').classList.add('busy'); $('gvCam').textContent = '저장하는 중…'; prog(many ? `스튜디오에 저장하는 중… 0/${list.length}` : '스튜디오에 저장하는 중…');
   let n = 0; const made = [];
-  for (const s of list){
+  for (const s of list){ if (many) prog(`스튜디오에 저장하는 중… ${n+1}/${list.length}`);
     try{ const blob = dirty ? await renderFull(s, cam, mix, s===S.shots[gi] ? gvFull : null) : s.blob; if (!blob) continue;
       const cfg = dirty ? (cam==='raw' ? {...s.cfg, cam:'raw'} : edCfg(s, cam, mix)) : {...s.cfg};
       const id = Date.now()+'-'+Math.random().toString(36).slice(2,6), c = cfg.cam || shotCam(s) || 'raw';
@@ -672,17 +676,18 @@ $('gvOk').onclick = async () => {
     }catch(e){}
   }
   gvBusy = false; $('gvImg').classList.remove('busy');
-  if (!n){ toast('저장하지 못했어요'); gvSync(); return; }
-  haptic('confirm'); renderMy(); setThumb();
-  if (many){ closeView(); if (SEL.on) selEnd(); toast(`${n}장을 스튜디오에 새 사진으로 저장했어요`); }
-  else { openView(S.shots.indexOf(made[0])); toast('스튜디오에 새 사진으로 저장했어요'); }
+  if (!n){ prog('저장하지 못했어요', 'err'); gvSync(); return; }
+  renderMy(); setThumb();
+  if (many){ closeView(); if (SEL.on) selEnd(); prog(`${n}장을 스튜디오에 저장했어요`, 'ok'); }
+  else { openView(S.shots.indexOf(made[0])); prog('스튜디오에 저장했어요', 'ok'); }
 };
 /* 다운로드: 지금 보이는 결과를 폰 사진첩 from제주 앨범에 저장(폰 앨범으로 가는 건 이것뿐) */
 $('gvDown').onclick = async () => {
   if (gvBusy) return; const s0 = S.shots[gi]; if (!s0) return;
-  const list = ED.on ? gvGroup().filter(editable) : [s0]; gvBusy = true; let n = 0;
+  const list = ED.on ? gvGroup().filter(editable) : [s0]; gvBusy = true; let n = 0, k = 0; const many = list.length > 1;
+  prog(many ? `폰 앨범에 저장하는 중… 0/${list.length}` : '폰 앨범에 저장하는 중…');
   if (ED.dirty) $('gvImg').classList.add('busy');
-  for (const s of list){
+  for (const s of list){ k++; if (many) prog(`폰 앨범에 저장하는 중… ${k}/${list.length}`);
     try{
       if (!ED.on || !ED.dirty){ if (await saveToPhone(s, true)) n++; continue; }
       const blob = await renderFull(s, ED.cam, ED.mix, s===s0 ? gvFull : null); if (!blob) continue;
@@ -691,8 +696,8 @@ $('gvDown').onclick = async () => {
     }catch(e){}
   }
   gvBusy = false; $('gvImg').classList.remove('busy');
-  if (n){ haptic('confirm'); toast(APP ? `${n>1?`${n}장을 `:''}from제주 앨범에 저장했어요` : `${n>1?`${n}장을 `:''}내려받았어요`); }
-  else toast('저장하지 못했어요');
+  if (n) prog(APP ? `${n>1?`${n}장을 `:''}폰 앨범 from제주에 저장했어요` : `${n>1?`${n}장을 `:''}내려받았어요`, 'ok');
+  else prog('저장하지 못했어요', 'err');
 };
 $('gvClose').onclick = closeView;
 $('gvDel').onclick = () => { const n = ED.group && ED.group.length > 1 ? ED.group.length : 1;

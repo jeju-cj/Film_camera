@@ -16,5 +16,5 @@
 만든 곳: 제주지점
 - 겨울 시즌 예시 사진 4장: 위키미디어 공용 Lcarrion88·Jaccoob23·W.carter·Famartin 사진(CC BY-SA 4.0)을 잘라 줄임. 자세한 출처는 IMAGE_CREDITS.txt
 - 백록담 별빛 예시 사진: 미국 토지관리국(BLM) "Steens Mountain at Night", 공공 저작물. 색은 spektrafilm Provia 100F 자료로 계산(CC BY-SA 4.0)
-- 셔터 소리(shutter.wav): 녹음이 아니라 tools/shutter_synth.py로 직접 합성(앞막·미러·뒷막·필름 감는 래칫). 저작권 걱정 없는 자체 제작.
+- 셔터 소리: 앱(APK)에서는 안드로이드 기본 카메라 셔터음(MediaActionSound)을 그대로 씀. 웹·예전 앱에서는 sounds/shutter.wav(tools/shutter_synth.py로 직접 합성).
 - 문구 글꼴(나눔손글씨 펜·붓, 개구, 주아, 연성, 고운바탕, 고운돋움): Google Fonts에서 불러오는 SIL Open Font License 글꼴.

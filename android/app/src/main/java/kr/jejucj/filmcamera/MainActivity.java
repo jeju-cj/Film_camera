@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.media.MediaActionSound;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -47,6 +48,7 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        try { shutterSnd = new MediaActionSound(); shutterSnd.load(MediaActionSound.SHUTTER_CLICK); } catch (Exception e) { shutterSnd = null; }
         web.addJavascriptInterface(new Bridge(), "JejuFilm");
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -139,7 +141,16 @@ public class MainActivity extends Activity {
     }
 
     /** 웹앱에서 부르는 기능: 사진·동영상을 사진첩에 저장 */
+    private MediaActionSound shutterSnd;
+
     class Bridge {
+        // 폰 기본 카메라와 같은 '찰칵' 소리
+        @JavascriptInterface
+        public boolean shutter() {
+            try { if (shutterSnd == null) { shutterSnd = new MediaActionSound(); shutterSnd.load(MediaActionSound.SHUTTER_CLICK); }
+                shutterSnd.play(MediaActionSound.SHUTTER_CLICK); return true; } catch (Exception e) { return false; }
+        }
+
         @JavascriptInterface
         public void haptic(String kind) {
             runOnUiThread(() -> {

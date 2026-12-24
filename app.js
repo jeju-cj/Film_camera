@@ -1,6 +1,6 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.21.1';
+const VERSION = '2.21.2';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {capPos:null,capFont:'pen',capColor:'auto',capShadow:'soft',cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
@@ -476,7 +476,7 @@ async function openView(i, group){
   try{ await gvSources(s); }catch(e){ if (job===gvJob){ toast('원본을 열지 못했어요'); $('gv').classList.remove('edit'); ED.on = false; } return; }
   if (job===gvJob) edThumbs(s, thumbTk = job);
 }
-function edReset(){ if (ED.url) URL.revokeObjectURL(ED.url); Object.assign(ED,{on:false,cam:null,mix:1,blob:null,url:null,dirty:false,group:null,date:false,text:'',font:'pen',color:'auto',shadow:'soft',pos:null,placing:false}); if ($('capOv')) $('capOv').hidden = true; $('edStr').hidden = true; $('edTxt').hidden = true; $('gvFx').hidden = false; $('edOpt').hidden = false; $('gvFx').innerHTML = ''; }
+function edReset(){ if (ED.url) URL.revokeObjectURL(ED.url); Object.assign(ED,{on:false,cam:null,mix:1,blob:null,url:null,dirty:false,group:null,date:false,text:'',font:'pen',color:'auto',shadow:'soft',pos:null,placing:false}); if ($('capOv')) $('capOv').hidden = true; $('gv').classList.remove('cap'); $('edStr').hidden = true; $('edTxt').hidden = true; $('gvFx').hidden = false; $('edOpt').hidden = false; $('gvFx').innerHTML = ''; }
 function closeView(){ zoomReset(false); const v = $('gvVid'); if (v) v.pause(); $('gv').classList.remove('on','edit'); $('gvAsk').hidden = true; gvJob++; edReset(); }
 function scaled(src, L){ const k = Math.min(1, L/Math.max(src.width,src.height)), c = mk(Math.round(src.width*k), Math.round(src.height*k)); c.getContext('2d').drawImage(src,0,0,c.width,c.height); return c; }
 async function srcCanvas(s){ const u = URL.createObjectURL(s.src);
@@ -586,7 +586,7 @@ const rawNote = () => { if (ED.cam!=='raw') return false; toast('원본에는 �
 $('edDate').onclick = () => { if (!ED.on || !gvPv || rawNote()) return; ED.date = !ED.date; ED.dirty = true; optMark(); gvSync(); haptic('tick'); edPreview(); };
 $('edCap').onclick = () => { if (!ED.on || !gvPv || rawNote()) return; $('edTxtIn').value = ED.text; fntRows(); capOpen(); $('gvFx').hidden = true; $('edOpt').hidden = true; $('edTxt').hidden = false; haptic('light'); setTimeout(() => $('edTxtIn').focus(), 60); };
 function txtDone(v){ $('edTxtIn').blur(); $('edTxt').hidden = true; $('gvFx').hidden = false; $('edOpt').hidden = false; v = v.trim();
-  const was = ED.placing; ED.placing = false; $('capOv').hidden = true; if (was && !ED.posMoved) ED.pos = ED.pos0 || null;
+  const was = ED.placing; ED.placing = false; $('capOv').hidden = true; $('gv').classList.remove('cap'); if (was && !ED.posMoved) ED.pos = ED.pos0 || null;
   if (v!==ED.text || (v && was && ED.posMoved)){ ED.text = v; ED.dirty = true; optMark(); gvSync(); }
   ED.posMoved = false; if (was || v!==ED.text) edPreview(); }
 $('edTxtOk').onclick = () => txtDone($('edTxtIn').value);
@@ -615,10 +615,10 @@ function styleRow(box, onEd){ box.addEventListener('click', e => { const b = e.t
 function capDef(){ const r = $('gvImg').getBoundingClientRect(), s0 = S.shots[gi], cf = s0 && edCfg(s0, ED.cam, ED.mix), nc = CAMS.find(o => o.id===ED.cam);
   if (nc && nc.border==='instant' && cf && cf.border) return {x:.5, y:.93, s:.1*.85, a:0};
   const F = FNT(ED.font), fs = .085*(r.width||300), x = mk(1,1).getContext('2d'); x.font = fntCss(F, fs);
-  const tw = x.measureText($('edTxtIn').value.trim() || ED.text || '문구').width/(r.width||300), hh = fs*F.k/(r.height||400);
+  const tw = x.measureText($('edTxtIn').value.trim() || ED.text || '문구를 써 주세요').width/(r.width||300), hh = fs*F.k/(r.height||400);
   return {x:Math.min(.9, .06+tw/2), y:.93-hh*.32, s:.085, a:0}; }
-function capOpen(){ zoomReset(false); ED.placing = true; ED.posMoved = false; ED.pos0 = ED.pos; if (!ED.pos) ED.pos = capDef();
-  $('capOv').hidden = false; capPlace(); if (ED.text) edPreview(); }
+function capOpen(){ zoomReset(false); $('gv').classList.add('cap'); ED.placing = true; ED.posMoved = false; ED.pos0 = ED.pos; if (!ED.pos) ED.pos = capDef();
+  $('capOv').hidden = false; capPlace(); requestAnimationFrame(capPlace); setTimeout(capPlace, 360); if (ED.text) edPreview(); }
 function capPlace(){ const ov = $('capOv'); if (ov.hidden || !ED.pos) return;
   const r = $('gvImg').getBoundingClientRect(); if (!r.width) return;
   Object.assign(ov.style, {left:r.left+'px', top:r.top+'px', width:r.width+'px', height:r.height+'px'});
@@ -628,6 +628,8 @@ function capPlace(){ const ov = $('capOv'); if (ov.hidden || !ED.pos) return;
   const t = $('edTxtIn').value.trim() || '문구를 써 주세요', bx = ov.querySelector('.cbx'), tx = bx.querySelector('.ctx');
   tx.textContent = t; Object.assign(tx.style, {fontFamily:`"${F.fam}",cursive`, fontWeight:F.w||400, fontSize:(P.s*r.width*F.k)+'px', color:col,
     textShadow: sh ? `${sh.o}px ${sh.o}px ${sh.b}px ${sh.c}` + (sh.o ? `,0 0 ${sh.b}px ${sh.c}` : '') : 'none', opacity: $('edTxtIn').value.trim() ? 1 : .55});
+  const c = Math.abs(Math.cos(P.a||0)), sn = Math.abs(Math.sin(P.a||0)), hw = (bx.offsetWidth*c + bx.offsetHeight*sn)/2/r.width, hh = (bx.offsetWidth*sn + bx.offsetHeight*c)/2/r.height;
+  P.x = hw < .5 ? Math.min(1-hw, Math.max(hw, P.x)) : .5; P.y = hh < .5 ? Math.min(1-hh, Math.max(hh, P.y)) : .5; /* 상자가 사진 밖으로 나가지 않게 */
   Object.assign(bx.style, {left:P.x*100+'%', top:P.y*100+'%', transform:`translate(-50%,-50%) rotate(${P.a||0}rad)`}); }
 $('edTxtIn').addEventListener('input', capPlace); window.addEventListener('resize', () => requestAnimationFrame(capPlace));
 (() => { const ov = $('capOv'), P = new Map(); let g = null;

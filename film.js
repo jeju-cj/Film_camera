@@ -76,7 +76,7 @@ void main(){
  gl_FragColor=vec4(mix(o0,clamp(c,0.,1.),uMix),1.);
 }`;
 // 카메라별 색표(LUT) 묶음: 33x33x33 색표 14줄 (cams.js의 look.row 순서)
-const LUT_IMG=new Image();const LUT_READY=new Promise(r=>{LUT_IMG.onload=r;LUT_IMG.onerror=r;});LUT_IMG.src=(window.LUT_SRC||'luts.png?v=28');
+const LUT_IMG=new Image();const LUT_READY=new Promise(r=>{LUT_IMG.onload=r;LUT_IMG.onerror=r;});LUT_IMG.src=(window.LUT_SRC||'luts.png?v=29');
 function renderer(cv){
  const gl=cv.getContext('webgl',{preserveDrawingBuffer:true,antialias:false});
  if(!gl)return null;
@@ -107,11 +107,13 @@ function renderer(cv){
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
  }};
 }
+/* 12-24 순하게(B안): 입자 45%·2.2배 곱게·색 입자 30%, 가장자리 어둠 60%, 붉은 번짐 60%, 뽀얀 빛 70%. 색 세기 75%는 luts.png(v29)에 구워 넣음 */
+const SOFT={g:.45,c:2.2,ch:.3,v:.6,h:.6,gl:.7};
 function uni(c,seed,leakPos,o){
  o=o||{};
  if(c.look){const k=c.look,fl=k.flash||(o.flash?{amb:.6,pw:.55,tint:[.96,1,1.06]}:null);
-  return {uNew:1,uLutRow:k.row,uLutRows:19,uLow:k.low||0,uSoft2:k.soft||0,uSharp:k.sharp||[0,0],uVig2:k.vig||0,uFlOn:fl?1:0,uFl:fl?[fl.amb,fl.pw+(o.flash&&k.flash?.15:0),0]:[1,0,0],uFlT:fl?fl.tint:[1,1,1],
-   uHalN:k.hal||[1,0,0],uGlow:k.glow||[1,0,0],uGr:k.grain||[0,1000,0],uCN:k.cn||[0,400],uGrain:o.grainK==null?1:o.grainK,
+  return {uNew:1,uLutRow:k.row,uLutRows:19,uLow:k.low||0,uSoft2:k.soft||0,uSharp:k.sharp||[0,0],uVig2:(k.vig||0)*SOFT.v,uFlOn:fl?1:0,uFl:fl?[fl.amb,fl.pw+(o.flash&&k.flash?.15:0),0]:[1,0,0],uFlT:fl?fl.tint:[1,1,1],
+   uHalN:k.hal?[k.hal[0],k.hal[1]*SOFT.h,k.hal[2]]:[1,0,0],uGlow:k.glow?[k.glow[0],k.glow[1]*SOFT.gl,k.glow[2]]:[1,0,0],uGr:k.grain?[k.grain[0]*SOFT.g,k.grain[1]*SOFT.c,k.grain[2]*SOFT.ch]:[0,1000,0],uCN:k.cn||[0,400],uGrain:o.grainK==null?1:o.grainK,
    uLeak:o.leak?(c.leak||.3):0,uLeakPos:leakPos,uLeakCol:[1,.42,.12],uSeed:seed,uMirror:o.mirror?1:0,uExp:Math.pow(2,(o.exp||0)*.6),uPix:0,uScan:0,uMix:o.mix==null?1:o.mix};}
  const f=FILM[c.f];
  return {uNew:0,uBal:f.bal,uSat:f.sat*(c.sat||1),uCon:f.con,uLift:f.lift+(c.fade||0),uGain:f.gain,uSh:f.sh,uHi:f.hi,uGrain:f.grain*(c.grain||1)*(o.grainK==null?1:o.grainK),uGSize:f.gs,uHal:f.hal,uBW:f.bw?1:0,uBWMix:f.mix||[.3,.59,.11],

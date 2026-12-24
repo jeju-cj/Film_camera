@@ -1,10 +1,10 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.22.1';
+const VERSION = '2.23.0';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {capPos:null,capFont:'pen',capColor:'auto',capShadow:'soft',cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
-  mode:'photo',timer:0,mix:1,grainK:1,year:'now',facing:'environment',live:false,img:null,left:36,shots:[],busy:false,
+  mode:'photo',timer:0,mix:.7,mixSet:false,grainK:1,year:'now',facing:'environment',live:false,img:null,left:36,shots:[],busy:false,
   deck:false,tab:'cams',pScene:'day',pImg:null,hold:false,rec:null};
 const C = () => CAMS[S.cam];
 const SEL = {on:false, ids:new Set(), copy:null};
@@ -20,7 +20,7 @@ document.addEventListener('pointerdown', e => { const b = e.target.closest('butt
 
 /* 설정 기억 */
 const PREF = 'filmcam-pref';
-function savePref(){ try{ localStorage.setItem(PREF, JSON.stringify({cam:C().id,cap:$('capText').value,capFont:S.capFont,capColor:S.capColor,capShadow:S.capShadow,brk:S.brk,auto:S.auto,snd:S.snd,mix:S.mix,grainK:S.grainK,year:S.year})) }catch(e){} }
+function savePref(){ try{ localStorage.setItem(PREF, JSON.stringify({cam:C().id,cap:$('capText').value,capFont:S.capFont,capColor:S.capColor,capShadow:S.capShadow,mixV:2,mixSet:S.mixSet,brk:S.brk,auto:S.auto,snd:S.snd,mix:S.mix,grainK:S.grainK,year:S.year})) }catch(e){} }
 function loadPref(){ try{ return JSON.parse(localStorage.getItem(PREF)||'{}') }catch(e){ return {} } }
 
 /* 스튜디오: 폰 안(IndexedDB)에 보관. 사진은 필터 입힌 결과와 원본(src), 찍을 때 설정(cfg)을 함께 둬서 나중에 필터를 바꿔도 겹치지 않아요 */
@@ -101,7 +101,7 @@ function syncShoot(){
   document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m===S.mode));
   const sh = $('shut'); sh.classList.toggle('vid', S.mode==='video'); sh.classList.toggle('cut', S.mode==='cut');
   document.querySelectorAll('#yearSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.y===S.year));
-  $('rMix').value = Math.round(S.mix*100); $('rGrain').value = Math.round(S.grainK*100);
+  $('rMix').value = Math.round(effMix()*100); $('rGrain').value = Math.round(S.grainK*100);
   fit();
 }
 function pickCam(i){ const c = CAMS[i]; S.cam = i; S.date = c.date; S.leak = c.leak>0; S.border = c.border!=='none'; S.cap = !!c.cap; S.lcd = !!c.lcd; savePref(); refreshSample(); }
@@ -141,7 +141,11 @@ function srcOf(){
   if (S.img) return {el:S.img,w:S.img.width,h:S.img.height,force:false};
   return null;
 }
-const opts = extra => Object.assign({flash:S.flash,exp:S.exp,leak:S.leak,mix:S.mix,grainK:S.grainK}, extra||{});
+/* 필터 강도 기본 70%. 흑백 필터는 덜 섞으면 색이 반쯤 남아 탁해져서, 사용자가 막대를 직접 옮기기 전까진 100% */
+const isBW = c => !!c && c.theme==='흑백·세피아';
+const DEF_MIX = .7, defMix = id => isBW(CAMS.find(o => o.id===id)) ? 1 : DEF_MIX;
+const effMix = () => isBW(C()) && !S.mixSet ? 1 : S.mix;
+const opts = extra => Object.assign({flash:S.flash,exp:S.exp,leak:S.leak,mix:effMix(),grainK:S.grainK}, extra||{});
 let fc = 0, lcdT = 0;
 function loop(t){
   requestAnimationFrame(loop);
@@ -208,15 +212,15 @@ const capCol = (id, onPaper) => { const o = CCOL.find(x => x.id===id); return o 
 function capShd(id, col, w){ if (id==='none') return null; const dk = /^#(2a|00|1)/.test(col), base = dk ? '255,255,255' : '0,0,0';
   return id==='strong' ? {c:`rgba(${base},.95)`, b:w*.024, o:w*.004} : {c:`rgba(${base},${dk?.55:.8})`, b:w*.01, o:0}; }
 const fntCss = (f, px) => `${f.w||400} ${Math.round(px*f.k)}px "${f.fam}"`;
-function snapCfg(zoom){ const o = {cam:C().id,zoom,capText:$('capText').value,when:Date.now()}; CFG_KEYS.forEach(k => o[k] = S[k]); return o; }
+function snapCfg(zoom){ const o = {cam:C().id,zoom,capText:$('capText').value,when:Date.now()}; CFG_KEYS.forEach(k => o[k] = S[k]); o.mix = effMix(); return o; }
 let cfgLock = Promise.resolve();
 function withCfg(cfg, fn){ const run = cfgLock.then(() => withCfg1(cfg, fn)); cfgLock = run.catch(() => {}); return run; }
 async function withCfg1(cfg, fn){
-  const keep = {cam:S.cam,mode:S.mode,when:S.when,capText:$('capText').value,fixA:S.fixA}; CFG_KEYS.forEach(k => keep[k] = S[k]);
+  const keep = {cam:S.cam,mode:S.mode,when:S.when,capText:$('capText').value,fixA:S.fixA,mixSet:S.mixSet}; S.mixSet = true; /* 다시 그릴 땐 사진에 저장된 강도 그대로 */ CFG_KEYS.forEach(k => keep[k] = S[k]);
   try{ const i = CAMS.findIndex(o => o.id===cfg.cam); if (i>=0) S.cam = i; S.mode = 'photo'; S.when = cfg.when; S.fixA = cfg.a || null;
     CFG_KEYS.forEach(k => { if (k in cfg) S[k] = cfg[k]; }); S.capFont = cfg.capFont || 'pen'; S.capColor = cfg.capColor || 'auto'; S.capShadow = cfg.capShadow || 'soft'; S.capPos = cfg.capPos || null; $('capText').value = cfg.capText||'';
     return await fn(); }
-  finally{ S.cam = keep.cam; S.mode = keep.mode; S.when = keep.when; S.fixA = keep.fixA; $('capText').value = keep.capText; CFG_KEYS.forEach(k => S[k] = keep[k]); }
+  finally{ S.cam = keep.cam; S.mode = keep.mode; S.when = keep.when; S.fixA = keep.fixA; S.mixSet = keep.mixSet; $('capText').value = keep.capText; CFG_KEYS.forEach(k => S[k] = keep[k]); }
 }
 async function srcBlob(el, sw, sh){ const k = Math.min(1, 2400/Math.max(sw,sh)), c = mk(Math.round(sw*k), Math.round(sh*k)); c.getContext('2d').drawImage(el,0,0,c.width,c.height); return {blob:await new Promise(r => c.toBlob(r,'image/jpeg',.93)), k}; }
 async function develop(el, sw, sh, zoom, re, fa){
@@ -563,7 +567,7 @@ function zoomReset(anim){ ZM.s = 1; ZM.x = 0; ZM.y = 0; zoomApply(anim); }
 function fxCenter(){ const g = $('gvFx'), r = g.getBoundingClientRect(), cx = r.left + r.width/2; let best = null, d = 1e9;
   for (const b of g.children){ const q = b.getBoundingClientRect(), k = Math.abs(q.left + q.width/2 - cx); if (k < d){ d = k; best = b; } } return best; }
 function fxPick(id){ if (!ED.on || !gvPv || id===ED.cam) return; const s = S.shots[gi];
-  ED.cam = id; ED.mix = id===shotCam(s) && s.cfg.mix!=null ? s.cfg.mix : 1; ED.dirty = true; edMark(); gvSync(); edPreview(); }
+  ED.cam = id; ED.mix = id===shotCam(s) && s.cfg.mix!=null ? s.cfg.mix : defMix(id); ED.dirty = true; edMark(); gvSync(); edPreview(); }
 /* 강도 막대 실시간: 막대를 열 때 0%와 100% 결과를 한 번씩 미리 그려 두고, 움직이는 동안은 두 장을 겹쳐 비율만 바꿔요(필터는 원본과 결과를 그 비율로 섞는 방식이라 결과가 같아요) */
 function mixPlace(){ const t = $('gvMixTop'); if (!MX.on) return; const r = $('gvImg').getBoundingClientRect();
   Object.assign(t.style, {left:r.left+'px', top:r.top+'px', width:r.width+'px', height:r.height+'px', opacity:ED.mix}); }
@@ -733,7 +737,7 @@ $('bFlip').onclick = () => { if (S.live){ S.facing = S.facing==='user'?'environm
 $('bMore').onclick = () => $('more').classList.add('on');
 const sw = (id, k, cb) => { $(id).onclick = () => { S[k] = !S[k]; haptic('tick'); savePref(); syncShoot(); cb && cb(); }; };
 sw('oLeak','leak'); sw('oBorder','border'); sw('oBrk','brk'); sw('oAuto','auto'); sw('oLcd','lcd'); sw('oSnd','snd');
-$('rMix').addEventListener('input', e => { S.mix = e.target.value/100; savePref(); });
+$('rMix').addEventListener('input', e => { S.mix = e.target.value/100; S.mixSet = true; savePref(); });
 $('rGrain').addEventListener('input', e => { S.grainK = e.target.value/100; savePref(); });
 $('yearSeg').addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (!b) return; S.year = b.dataset.y; savePref(); syncShoot(); });
 $('capText').addEventListener('input', () => { fit(); savePref(); });
@@ -869,7 +873,7 @@ window.__appBack = () => {
   const pf = loadPref(); const ci = CAMS.findIndex(c => c.id===pf.cam);
   if (typeof pf.cap==='string') $('capText').value = pf.cap; if (FONTS.some(f => f.id===pf.capFont)) S.capFont = pf.capFont; if (CCOL.some(f => f.id===pf.capColor)) S.capColor = pf.capColor; if (CSHD.some(f => f.id===pf.capShadow)) S.capShadow = pf.capShadow; loadShutter(); fntRows();
   ['brk','auto','snd'].forEach(k => { if (typeof pf[k]==='boolean') S[k] = pf[k]; });
-  if (typeof pf.mix==='number') S.mix = pf.mix; if (typeof pf.grainK==='number') S.grainK = pf.grainK; if (['now','2003','1999'].includes(pf.year)) S.year = pf.year;
+  if (pf.mixV===2){ if (typeof pf.mix==='number') S.mix = pf.mix; S.mixSet = !!pf.mixSet; } /* 예전 저장값(100%)은 한 번만 새 기본 70%로 */ if (typeof pf.grainK==='number') S.grainK = pf.grainK; if (['now','2003','1999'].includes(pf.year)) S.year = pf.year;
   pickCam(ci>=0?ci:0);
   $('curcam').innerHTML = camIco(C());
   if (!R1){ $('srcs').hidden = false; $('srcNote').textContent = '이 기기에선 필름 효과를 그릴 수 없어요. 크롬 최신 버전으로 열어 주세요.'; }

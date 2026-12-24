@@ -336,3 +336,14 @@ h2.t{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:6px 0 2px}
 .cg button[aria-pressed=true] .ci>svg:first-child{transform:none}
 .dr .ci,#curcam .ci,#dIcon .ci{width:fit-content}
 .dt .ci{width:fit-content;margin:0 auto}
+
+.fnts{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0;-webkit-overflow-scrolling:touch}
+.fnts::-webkit-scrollbar{display:none}
+.fnts button{flex:0 0 auto;height:40px;min-width:58px;padding:0 14px;border-radius:99px;background:rgba(255,255,255,.1);color:var(--ink);line-height:1;transition:transform .15s var(--sp),background .2s,box-shadow .2s}
+.fnts button:active{transform:scale(.92)}
+.fnts button[aria-pressed="true"]{background:rgba(255,154,60,.22);box-shadow:inset 0 0 0 1.5px #ff9a3c;color:#ffd2a8}
+.fnts .sw8{min-width:40px;width:40px;padding:0;display:grid;place-items:center}
+.fnts .sw8 i{width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.fnts .sw8[aria-pressed="true"]{background:rgba(255,154,60,.22)}
+#edShd button,#oShd button{font-size:14px;font-weight:600}
+#edTxt{gap:8px}

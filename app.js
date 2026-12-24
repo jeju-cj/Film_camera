@@ -1,9 +1,9 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.19.1';
+const VERSION = '2.20.0';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
-const S = {cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
+const S = {capFont:'pen',capColor:'auto',capShadow:'soft',cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
   mode:'photo',timer:0,mix:1,grainK:1,year:'now',facing:'environment',live:false,img:null,left:36,shots:[],busy:false,
   deck:false,tab:'cams',pScene:'day',pImg:null,hold:false,rec:null};
 const C = () => CAMS[S.cam];
@@ -20,7 +20,7 @@ document.addEventListener('pointerdown', e => { const b = e.target.closest('butt
 
 /* 설정 기억 */
 const PREF = 'filmcam-pref';
-function savePref(){ try{ localStorage.setItem(PREF, JSON.stringify({cam:C().id,cap:$('capText').value,brk:S.brk,auto:S.auto,snd:S.snd,mix:S.mix,grainK:S.grainK,year:S.year})) }catch(e){} }
+function savePref(){ try{ localStorage.setItem(PREF, JSON.stringify({cam:C().id,cap:$('capText').value,capFont:S.capFont,capColor:S.capColor,capShadow:S.capShadow,brk:S.brk,auto:S.auto,snd:S.snd,mix:S.mix,grainK:S.grainK,year:S.year})) }catch(e){} }
 function loadPref(){ try{ return JSON.parse(localStorage.getItem(PREF)||'{}') }catch(e){ return {} } }
 
 /* 스튜디오: 폰 안(IndexedDB)에 보관. 사진은 필터 입힌 결과와 원본(src), 찍을 때 설정(cfg)을 함께 둬서 나중에 필터를 바꿔도 겹치지 않아요 */
@@ -82,9 +82,11 @@ function fit(){
     lcd.innerHTML = `<span style="left:${m}px;top:${m}px" class="${L.red?'r':''}"></span><span style="right:${m}px;top:${m}px"></span><span style="left:${m}px;top:${h-m-w*.055}px"></span>`;
     const sp = lcd.children; sp[0].textContent = L.tl; sp[1].textContent = L.tr; sp[2].textContent = L.bl;
     if (showDate && c.ds!=='tape') sp[2].style.top = (h-m-w*.055)+'px'; if (showDate && c.ds==='tape') sp[2].hidden = true; }
-  const cv = $('capv'); cv.hidden = !S.cap || S.mode==='cut'; cv.textContent = $('capText').value;
-  if (b==='instant') Object.assign(cv.style,{color:'#2a2622',textShadow:'none',fontSize:w*.1+'px',left:'0',right:'0',textAlign:'center',bottom:(p.b*w*.32)+'px'});
-  else Object.assign(cv.style,{color:'#fff',textShadow:'0 1px 4px rgba(0,0,0,.8)',fontSize:w*.085+'px',left:(p.l*w+w*.06)+'px',right:'',textAlign:'left',bottom:(p.b*w+h*(c.ds==='tape'&&showDate?.17:.05))+'px'});
+  const cv = $('capv'), cF = FNT(S.capFont); cv.hidden = !S.cap || S.mode==='cut'; cv.textContent = $('capText').value; cv.style.fontFamily = `"${cF.fam}",cursive`; cv.style.fontWeight = cF.w||400;
+  const vCol = capCol(S.capColor, b==='instant'), vSh = capShd(b==='instant' && S.capShadow==='soft' && S.capColor==='auto' ? 'none' : S.capShadow, vCol, w),
+    vTs = vSh ? `${vSh.o}px ${vSh.o}px ${vSh.b}px ${vSh.c}` + (vSh.o ? `,0 0 ${vSh.b}px ${vSh.c}` : '') : 'none';
+  if (b==='instant') Object.assign(cv.style,{color:vCol,textShadow:vTs,fontSize:w*.1*cF.k+'px',left:'0',right:'0',textAlign:'center',bottom:(p.b*w*.32)+'px'});
+  else Object.assign(cv.style,{color:vCol,textShadow:vTs,fontSize:w*.085*cF.k+'px',left:(p.l*w+w*.06)+'px',right:'',textAlign:'left',bottom:(p.b*w+h*(c.ds==='tape'&&showDate?.17:.05))+'px'});
   const ed = $('edge'); ed.hidden = b!=='film'; ed.textContent = `${c.sp.toUpperCase()}  ▸ ${37-S.left}A`; ed.style.right = (w*.004)+'px'; ed.style.top = (h*.3)+'px';
   const vt = fr.querySelector('.vtog'); vt.style.bottom = (p.b*w+10)+'px'; vt.style.left = (p.l*w+10)+'px';
 }
@@ -182,14 +184,33 @@ function renderRaw(el, sw, sh, zoom, a, L){
 }
 async function font(f){ try{ await document.fonts.load(f) }catch(e){} }
 /* 찍을 때 설정을 남겨 두고, 다시 그릴 때 잠깐 그 설정으로 바꿔 그려요 */
-const CFG_KEYS = ['date','cap','leak','border','lcd','exp','mix','grainK','year','flash'];
+const CFG_KEYS = ['date','cap','leak','border','lcd','exp','mix','grainK','year','flash','capFont','capColor','capShadow'];
+/* 문구 글꼴: 모두 무료 공개 글꼴(SIL OFL). k = 같은 칸에 비슷한 크기로 보이게 맞춘 배율 */
+const FONTS = [
+  {id:'pen',   n:'손글씨', fam:'Nanum Pen Script', k:1},
+  {id:'brush', n:'붓펜',   fam:'Nanum Brush Script', k:.95},
+  {id:'gaegu', n:'몽글',   fam:'Gaegu', k:.78, w:700},
+  {id:'jua',   n:'동글',   fam:'Jua', k:.7},
+  {id:'yeon',  n:'간판',   fam:'Yeon Sung', k:.76},
+  {id:'myung', n:'명조',   fam:'Gowun Batang', k:.66, w:700},
+  {id:'gothic',n:'고딕',   fam:'Gowun Dodum', k:.66}];
+const FNT = id => FONTS.find(f => f.id===id) || FONTS[0];
+/* 문구 색: auto = 사진 위엔 흰색, 폴라로이드 아래 여백엔 진한 먹색 */
+const CCOL = [{id:'auto',n:'기본',c:''},{id:'white',n:'흰색',c:'#ffffff'},{id:'cream',n:'크림',c:'#f6e5c3'},{id:'yellow',n:'노랑',c:'#ffd84a'},
+  {id:'tang',n:'귤색',c:'#ff9a3c'},{id:'red',n:'빨강',c:'#e8453c'},{id:'pink',n:'분홍',c:'#ffb3c7'},{id:'sky',n:'하늘',c:'#9fd3ff'},{id:'ink',n:'먹색',c:'#2a2622'}];
+const CSHD = [{id:'none',n:'없음'},{id:'soft',n:'은은하게'},{id:'strong',n:'진하게'}];
+const capCol = (id, onPaper) => { const o = CCOL.find(x => x.id===id); return o && o.c ? o.c : (onPaper ? '#2a2622' : '#ffffff'); };
+/* 그림자: 글자가 밝으면 검은 그림자, 어두우면 흰 빛으로 */
+function capShd(id, col, w){ if (id==='none') return null; const dk = /^#(2a|00|1)/.test(col), base = dk ? '255,255,255' : '0,0,0';
+  return id==='strong' ? {c:`rgba(${base},.95)`, b:w*.024, o:w*.004} : {c:`rgba(${base},${dk?.55:.8})`, b:w*.01, o:0}; }
+const fntCss = (f, px) => `${f.w||400} ${Math.round(px*f.k)}px "${f.fam}"`;
 function snapCfg(zoom){ const o = {cam:C().id,zoom,capText:$('capText').value,when:Date.now()}; CFG_KEYS.forEach(k => o[k] = S[k]); return o; }
 let cfgLock = Promise.resolve();
 function withCfg(cfg, fn){ const run = cfgLock.then(() => withCfg1(cfg, fn)); cfgLock = run.catch(() => {}); return run; }
 async function withCfg1(cfg, fn){
   const keep = {cam:S.cam,mode:S.mode,when:S.when,capText:$('capText').value,fixA:S.fixA}; CFG_KEYS.forEach(k => keep[k] = S[k]);
   try{ const i = CAMS.findIndex(o => o.id===cfg.cam); if (i>=0) S.cam = i; S.mode = 'photo'; S.when = cfg.when; S.fixA = cfg.a || null;
-    CFG_KEYS.forEach(k => { if (k in cfg) S[k] = cfg[k]; }); $('capText').value = cfg.capText||'';
+    CFG_KEYS.forEach(k => { if (k in cfg) S[k] = cfg[k]; }); S.capFont = cfg.capFont || 'pen'; S.capColor = cfg.capColor || 'auto'; S.capShadow = cfg.capShadow || 'soft'; $('capText').value = cfg.capText||'';
     return await fn(); }
   finally{ S.cam = keep.cam; S.mode = keep.mode; S.when = keep.when; S.fixA = keep.fixA; $('capText').value = keep.capText; CFG_KEYS.forEach(k => S[k] = keep[k]); }
 }
@@ -215,10 +236,13 @@ async function develop(el, sw, sh, zoom, re, fa){
     const lines = stamp(c).split('\n');
     if (tape){ x.textAlign='left'; lines.forEach((ln,i) => x.fillText(ln,ox+w*.06,oy+h*.94-(lines.length-1-i)*fs*1.05)); } else { x.textAlign='right'; x.fillText(lines[0],ox+w*.94,oy+h*.95); }
     x.shadowBlur=0; }
-  if (S.cap){ const t = $('capText').value; if (t){ const inB = b==='instant', fs = Math.round(w*(inB?.1:.085)); await font(`${fs}px "Nanum Pen Script"`);
-    x.font=`${fs}px "Nanum Pen Script",cursive`;
-    if (inB){ x.fillStyle='#2a2622'; x.textAlign='center'; x.fillText(t,W/2,H-p.b*w*.38); }
-    else { x.fillStyle='#fff'; x.shadowColor='rgba(0,0,0,.8)'; x.shadowBlur=w*.01; x.textAlign='left'; x.fillText(t,ox+w*.06,oy+h*(c.ds==='tape'&&S.date?.8:.93)); x.shadowBlur=0; } } }
+  if (S.cap){ const t = $('capText').value; if (t){ const inB = b==='instant', fs = Math.round(w*(inB?.1:.085)), F = FNT(S.capFont); await font(fntCss(F,fs));
+    x.font=fntCss(F,fs)+',cursive';
+    const col = capCol(S.capColor, inB), sh = capShd(inB && S.capShadow==='soft' && S.capColor==='auto' ? 'none' : S.capShadow, col, w);
+    x.fillStyle = col; if (sh){ x.shadowColor = sh.c; x.shadowBlur = sh.b; x.shadowOffsetX = x.shadowOffsetY = sh.o; }
+    const tx = inB ? W/2 : ox+w*.06, ty = inB ? H-p.b*w*.38 : oy+h*(c.ds==='tape'&&S.date?.8:.93); x.textAlign = inB ? 'center' : 'left';
+    x.fillText(t,tx,ty); if (sh && sh.o) x.fillText(t,tx,ty);
+    x.shadowBlur = 0; x.shadowOffsetX = x.shadowOffsetY = 0; x.shadowColor = 'transparent'; } }
   const blob = await new Promise(r => o.toBlob(r,'image/jpeg',.92)); if (!blob) throw new Error('no blob');
   if (re) return blob;
   let extra = {};
@@ -236,7 +260,7 @@ async function composeStrip(frames){
   const d = today(), ink = dark ? '#eee' : '#2a2622', y0 = H-bot;
   await font('600 30px Pretendard'); await font('44px "Nanum Pen Script"');
   x.fillStyle = ink; x.textAlign = 'center';
-  if (S.cap && $('capText').value){ x.font='48px "Nanum Pen Script",cursive'; x.fillText($('capText').value,W/2,y0+80); }
+  if (S.cap && $('capText').value){ const F = FNT(S.capFont); await font(fntCss(F,48)); x.font=fntCss(F,48)+',cursive'; x.fillText($('capText').value,W/2,y0+80); }
   else { x.font='700 30px Pretendard,sans-serif'; x.fillText(c.n,W/2,y0+76); }
   x.globalAlpha = .55; x.font='600 22px Pretendard,sans-serif';
   x.fillText(`${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}  ·  FILM CAMERA`,W/2,y0+126); x.globalAlpha = 1;
@@ -407,14 +431,14 @@ const closeSheets = () => document.querySelectorAll('.sheet.on').forEach(s => s.
 
 /* 크게 보기 + 편집: 오른쪽 아래 편집 버튼 → 아래 필터 줄에서 고르기, 고른 필터를 한 번 더 누르면 강도 조절 */
 let thumbTk = 0, gi = 0, gvJob = 0, gvFull = null, gvPv = null, gvRaw = null;
-const ED = {on:false, cam:null, mix:1, blob:null, url:null, dirty:false, t:0, group:null, date:false, text:''};
+const ED = {on:false, cam:null, mix:1, blob:null, url:null, dirty:false, t:0, group:null, date:false, text:'', font:'pen', color:'auto', shadow:'soft'};
 const shotCam = s => s.cfg && s.cfg.cam==='raw' ? 'raw' : (camOf(s) ? camOf(s).id : null);
 const camName = id => id==='raw' ? '필터 없음' : ((CAMS.find(o => o.id===id)||{}).n || '');
 function editable(s){ return !!(s && s.kind==='img' && s.src && s.cfg && !s.strip); }
 function edited(s){ return editable(s) && (shotCam(s)!=='raw' || !!s.cfg.date || !!s.cfg.cap); }
-function cfgFor(s, id, mix, date, text){ const nc = CAMS.find(o => o.id===id); if (!nc) return null;
+function cfgFor(s, id, mix, date, text, st){ st = st || {}; const nc = CAMS.find(o => o.id===id); if (!nc) return null;
   const base = id===shotCam(s) ? {...s.cfg} : {...s.cfg, cam:id, date:nc.date, leak:nc.leak>0, border:nc.border!=='none', cap:!!nc.cap, lcd:!!nc.lcd};
-  base.mix = mix; base.date = date; base.cap = !!text; base.capText = text; return base; }
+  base.mix = mix; base.date = date; base.cap = !!text; base.capText = text; base.capFont = st.font || 'pen'; base.capColor = st.color || 'auto'; base.capShadow = st.shadow || 'soft'; return base; }
 async function renderCfg(s, cfg, c){ c = c || await srcCanvas(s); return withCfg(cfg, () => develop(c, c.width, c.height, s.cfg.zoom||1, true)); }
 const gvGroup = () => ED.group && ED.group.length > 1 ? ED.group.map(id => S.shots.find(x => x.id===id)).filter(Boolean) : [S.shots[gi]].filter(Boolean);
 function gvTitle(){ const s = S.shots[gi]; if (!s) return;
@@ -435,7 +459,7 @@ async function openView(i, group){
   $('gvHint').textContent = can ? '' : s.kind==='vid' ? '동영상은 필터를 바꿀 수 없어요.' : s.strip ? '4컷 사진은 필터를 바꿀 수 없어요.' : '이 사진은 원본이 따로 없어서 필터를 바꿀 수 없어요.';
   $('gv').classList.toggle('edit', can); $('gv').classList.add('on');
   if (!can){ gvSync(); return; }
-  Object.assign(ED,{on:true, cam:(shotCam(s)==='pure' ? 'raw' : shotCam(s))||'raw', mix:s.cfg.mix==null?1:s.cfg.mix, dirty:false, date:!!s.cfg.date, text:s.cfg.cap ? (s.cfg.capText||'') : ''});
+  Object.assign(ED,{on:true, cam:(shotCam(s)==='pure' ? 'raw' : shotCam(s))||'raw', mix:s.cfg.mix==null?1:s.cfg.mix, dirty:false, date:!!s.cfg.date, text:s.cfg.cap ? (s.cfg.capText||'') : '', font:s.cfg.capFont||'pen', color:s.cfg.capColor||'auto', shadow:s.cfg.capShadow||'soft'});
   const one = `<button data-c="raw"><i></i><span>원본</span></button>` + CAMS.filter(o => o.id!=='pure').map(o => `<button data-c="${o.id}"><i></i><span>${nameH(o)}</span></button>`).join('');
   $('gvFx').innerHTML = [0,1,2].map(k => one.replace(/<button /g, `<button data-k="${k}" `)).join('');
   edMark(); gvSync();
@@ -444,7 +468,7 @@ async function openView(i, group){
   try{ await gvSources(s); }catch(e){ if (job===gvJob){ toast('원본을 열지 못했어요'); $('gv').classList.remove('edit'); ED.on = false; } return; }
   if (job===gvJob) edThumbs(s, thumbTk = job);
 }
-function edReset(){ if (ED.url) URL.revokeObjectURL(ED.url); Object.assign(ED,{on:false,cam:null,mix:1,blob:null,url:null,dirty:false,group:null,date:false,text:''}); $('edStr').hidden = true; $('edTxt').hidden = true; $('gvFx').hidden = false; $('edOpt').hidden = false; $('gvFx').innerHTML = ''; }
+function edReset(){ if (ED.url) URL.revokeObjectURL(ED.url); Object.assign(ED,{on:false,cam:null,mix:1,blob:null,url:null,dirty:false,group:null,date:false,text:'',font:'pen',color:'auto',shadow:'soft'}); $('edStr').hidden = true; $('edTxt').hidden = true; $('gvFx').hidden = false; $('edOpt').hidden = false; $('gvFx').innerHTML = ''; }
 function closeView(){ zoomReset(false); const v = $('gvVid'); if (v) v.pause(); $('gv').classList.remove('on','edit'); $('gvAsk').hidden = true; gvJob++; edReset(); }
 function scaled(src, L){ const k = Math.min(1, L/Math.max(src.width,src.height)), c = mk(Math.round(src.width*k), Math.round(src.height*k)); c.getContext('2d').drawImage(src,0,0,c.width,c.height); return c; }
 async function srcCanvas(s){ const u = URL.createObjectURL(s.src);
@@ -453,7 +477,7 @@ async function srcCanvas(s){ const u = URL.createObjectURL(s.src);
 async function gvSources(s){ if (gvFull) return; const c = await srcCanvas(s); gvFull = c; gvPv = scaled(c, 1100); gvRaw = scaled(c, 220); }
 function edCfg(s, id, mix){ const nc = CAMS.find(o => o.id===id); if (!nc) return null;
   const base = id===shotCam(s) ? {...s.cfg} : {...s.cfg, cam:id, date:nc.date, leak:nc.leak>0, border:nc.border!=='none', cap:!!nc.cap, lcd:!!nc.lcd};
-  base.mix = mix; if (ED.on){ base.date = ED.date; base.cap = !!ED.text; base.capText = ED.text; } return base; }
+  base.mix = mix; if (ED.on){ base.date = ED.date; base.cap = !!ED.text; base.capText = ED.text; base.capFont = ED.font; base.capColor = ED.color; base.capShadow = ED.shadow; } return base; }
 /* 원본도 찍을 때와 같은 비율·줌으로 잘라 보여 줘요(필터를 바꿔도 구도가 그대로) */
 function rawCrop(c, s){ const a = +(s.cfg && s.cfg.a); if (!a) return c;
   const z = Math.max(1, s.cfg.zoom||1), sa = c.width/c.height; let w = c.width, h = c.height; if (sa > a) w = h*a; else h = w/a; w /= z; h /= z;
@@ -552,9 +576,28 @@ $('edStrOk').onclick = () => { $('edStr').hidden = true; $('gvFx').hidden = fals
 /* 날짜·문구: 필터와 따로 켜고 끔 */
 const rawNote = () => { if (ED.cam!=='raw') return false; toast('원본에는 넣을 수 없어요. 필터를 먼저 골라 주세요'); return true; };
 $('edDate').onclick = () => { if (!ED.on || !gvPv || rawNote()) return; ED.date = !ED.date; ED.dirty = true; optMark(); gvSync(); haptic('tick'); edPreview(); };
-$('edCap').onclick = () => { if (!ED.on || !gvPv || rawNote()) return; $('edTxtIn').value = ED.text; $('gvFx').hidden = true; $('edOpt').hidden = true; $('edTxt').hidden = false; haptic('light'); setTimeout(() => $('edTxtIn').focus(), 60); };
+$('edCap').onclick = () => { if (!ED.on || !gvPv || rawNote()) return; $('edTxtIn').value = ED.text; fntRows(); $('gvFx').hidden = true; $('edOpt').hidden = true; $('edTxt').hidden = false; haptic('light'); setTimeout(() => $('edTxtIn').focus(), 60); };
 function txtDone(v){ $('edTxtIn').blur(); $('edTxt').hidden = true; $('gvFx').hidden = false; $('edOpt').hidden = false; v = v.trim(); if (v===ED.text) return; ED.text = v; ED.dirty = true; optMark(); gvSync(); edPreview(); }
 $('edTxtOk').onclick = () => txtDone($('edTxtIn').value);
+/* 문구 글꼴 고르기: 편집 화면(문구 칸 아래)과 촬영 설정 두 곳 */
+function fntRows(){
+  const rows = [['edFnt','font',ED.font],['edCol','color',ED.color],['edShd','shadow',ED.shadow],['oFnt','font',S.capFont],['oCol','color',S.capColor],['oShd','shadow',S.capShadow]];
+  rows.forEach(([id, kind, cur]) => { const box = $(id); if (!box) return;
+    if (!box.children.length) box.innerHTML = kind==='font'
+      ? FONTS.map(f => `<button type="button" data-v="${f.id}" style="font-family:'${f.fam}',cursive;font-weight:${f.w||400};font-size:${Math.round(22*f.k)}px">${f.n}</button>`).join('')
+      : kind==='color'
+      ? CCOL.map(o => `<button type="button" class="sw8" data-v="${o.id}" aria-label="${o.n}" title="${o.n}"><i style="background:${o.c || 'linear-gradient(135deg,#fff 50%,#2a2622 50%)'}"></i></button>`).join('')
+      : CSHD.map(o => `<button type="button" data-v="${o.id}">${o.n}</button>`).join('');
+    [...box.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.v===cur)); });
+  const look = (el, f, col, shd) => { const c = capCol(col, false), sh = capShd(shd, c, 400);
+    Object.assign(el.style, {fontFamily:`"${f.fam}",cursive`, fontWeight:f.w||400, fontSize:Math.round(24*f.k)+'px', color:c,
+      textShadow: sh ? `${sh.o}px ${sh.o}px ${sh.b}px ${sh.c}` : 'none', background:/^#(2a|00)/.test(c) ? 'rgba(255,255,255,.75)' : ''}); };
+  look($('edTxtIn'), FNT(ED.font), ED.color, ED.shadow); look($('capText'), FNT(S.capFont), S.capColor, S.capShadow); }
+function styleRow(box, onEd){ box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  const kind = box.id.slice(-3), key = {Fnt:'font',Col:'color',Shd:'shadow'}[kind], v = b.dataset.v; haptic('tick');
+  if (onEd){ if (ED[key]===v) return; ED[key] = v; fntRows(); const t = $('edTxtIn').value.trim(); if (t){ ED.text = t; ED.dirty = true; optMark(); gvSync(); edPreview(); } }
+  else { S[{font:'capFont',color:'capColor',shadow:'capShadow'}[key]] = v; fntRows(); savePref(); fit(); } }); }
+['edFnt','edCol','edShd'].forEach(id => styleRow($(id), true)); ['oFnt','oCol','oShd'].forEach(id => styleRow($(id), false));
 $('edTxtDel').onclick = () => txtDone('');
 $('edTxtIn').addEventListener('keydown', e => { if (e.key==='Enter'){ e.preventDefault(); txtDone(e.target.value); } });
 let gvBusy = false;
@@ -688,14 +731,14 @@ $('selCancel').onclick = selEnd;
 /* 편집 복사: 편집한 사진 1장의 필터·강도·날짜·문구를 다른 사진에 붙여넣기(각 사진 원본에서 다시 뽑아서 겹치지 않음) */
 $('copyFab').onclick = () => { const s = S.shots.find(x => SEL.ids.has(x.id)); if (!s || !edited(s)) return;
   const cam = shotCam(s), mix = s.cfg.mix==null ? 1 : s.cfg.mix, date = !!s.cfg.date, text = s.cfg.cap ? (s.cfg.capText||'') : '';
-  SEL.copy = {cam, mix, date, text, from:s.id, label: camName(cam) + (cam!=='raw' && mix<.995 ? ` ${Math.round(mix*100)}` : '')};
+  SEL.copy = {cam, mix, date, text, st:{font:s.cfg.capFont||'pen', color:s.cfg.capColor||'auto', shadow:s.cfg.capShadow||'soft'}, from:s.id, label: camName(cam) + (cam!=='raw' && mix<.995 ? ` ${Math.round(mix*100)}` : '')};
   SEL.ids.clear(); haptic('confirm'); selSync(); toast('편집을 복사했어요. 붙일 사진을 고르세요'); };
 $('pasteFab').onclick = async () => { const c = SEL.copy; if (!c || !SEL.ids.size || $('pasteFab').dataset.busy) return;
   const list = S.shots.filter(s => SEL.ids.has(s.id) && editable(s)), skip = SEL.ids.size - list.length;
   if (!list.length){ toast('고른 사진은 편집을 붙일 수 없어요'); return; }
   $('pasteFab').dataset.busy = 1; $('pasteFab').querySelector('span').textContent = '붙여넣는 중…'; let n = 0;
   for (const s of list){
-    try{ const cfg = cfgFor(s, c.cam, c.mix, c.date, c.text), blob = c.cam==='raw' ? await renderFull(s, 'raw') : await renderCfg(s, cfg); if (!blob) continue;
+    try{ const cfg = cfgFor(s, c.cam, c.mix, c.date, c.text, c.st), blob = c.cam==='raw' ? await renderFull(s, 'raw') : await renderCfg(s, cfg); if (!blob) continue;
       URL.revokeObjectURL(s.url); s.blob = blob; s.url = URL.createObjectURL(blob); s.cfg = c.cam==='raw' ? {...s.cfg, cam:'raw'} : cfg;
       s.name = `film_${c.cam}_${String(s.id).split('-')[0]}.jpg`; dbPut(s); n++;
     }catch(e){}
@@ -750,7 +793,7 @@ window.__appBack = () => {
 (async () => {
   const tS = Date.now();
   const pf = loadPref(); const ci = CAMS.findIndex(c => c.id===pf.cam);
-  if (typeof pf.cap==='string') $('capText').value = pf.cap;
+  if (typeof pf.cap==='string') $('capText').value = pf.cap; if (FONTS.some(f => f.id===pf.capFont)) S.capFont = pf.capFont; if (CCOL.some(f => f.id===pf.capColor)) S.capColor = pf.capColor; if (CSHD.some(f => f.id===pf.capShadow)) S.capShadow = pf.capShadow; fntRows();
   ['brk','auto','snd'].forEach(k => { if (typeof pf[k]==='boolean') S[k] = pf[k]; });
   if (typeof pf.mix==='number') S.mix = pf.mix; if (typeof pf.grainK==='number') S.grainK = pf.grainK; if (['now','2003','1999'].includes(pf.year)) S.year = pf.year;
   pickCam(ci>=0?ci:0);

@@ -1,6 +1,6 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.21.0';
+const VERSION = '2.21.1';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {capPos:null,capFont:'pen',capColor:'auto',capShadow:'soft',cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
@@ -153,6 +153,7 @@ function loop(t){
 }
 requestAnimationFrame(loop);
 
+let AC = null;
 /* 셔터 소리: 앱(APK)에서는 폰 기본 카메라의 '찰칵'을 그대로 써요. 웹이나 예전 앱에서는 짧은 대신 소리 */
 let SHB = null, SHL = null;
 function audio(){ try{ AC = AC || new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} return AC; }

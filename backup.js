@@ -44,13 +44,13 @@ function draw(){
 
 /* 메일 링크를 누르면 돌아올 곳: 안드로이드 앱이면 앱으로, 브라우저면 이 페이지로 */
 const backTo = () => window.JejuFilm ? 'jejufilm://auth' : location.origin + location.pathname;
-const waitNote = '메일함에서 링크를 누른 뒤 확인을 눌러 주세요. 숫자 코드가 왔다면 여기에 넣어도 돼요.';
+const waitNote = '메일의 "Confirm new email address"를 누른 뒤 앱으로 돌아와 확인을 눌러 주세요.';
 
 /* ── 이메일 연결(익명 → 이메일 계정, 같은 사람 그대로) ── */
 async function linkEmail(){
   const v = await X.ask('이메일 연결하기', [{k:'e', label:'이메일', ph:'링크를 받을 이메일', max:80}], '메일 받기'); if (!v || !v.e) return;
   const email = v.e.trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ toast('이메일 주소를 확인해 주세요'); return; }
-  try{ const sb = await me(); prog('메일을 보내는 중…'); const r = await sb.auth.updateUser({email}, {emailRedirectTo: backTo()}); if (r.error) throw r.error; prog('메일을 보냈어요', 'ok');
+  try{ const sb = await me(); prog('메일을 보내는 중…'); const r = await sb.auth.updateUser({email}, {emailRedirectTo: location.origin + location.pathname}); if (r.error) throw r.error; prog('메일을 보냈어요', 'ok');
     for (let i=0;i<6;i++){
       const c = await X.ask('메일을 확인해 주세요', [{k:'c', label:waitNote, ph:'코드 (없으면 비워 두기)', max:10}], '확인'); if (!c) return;
       const code = (c.c||'').trim();

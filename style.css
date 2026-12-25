@@ -528,3 +528,17 @@ h2.t{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:6px 0 2px}
 .bkLinkBtn{display:block;width:100%;margin-top:8px;min-height:44px;border-radius:12px;background:none;color:var(--acc);font-size:14px;font-weight:600}
 /* 지도 바탕(오픈스트리트맵)을 앱의 어두운 화면에 맞게 */
 .lgTiles{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.7)}
+/* 마이로그 글쓰기: 지도에서 직접 고르기 */
+.lwrMapB{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;border-radius:12px;background:var(--s2);color:var(--ink);font-size:14px;font-weight:600}
+.lwrMapB svg{width:18px;height:18px}
+#lmp{position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column}
+#lmp[hidden]{display:none}
+.lmpTop{display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;background:#111}
+.lmpTop b{font-size:16px}
+.lmpTop button{min-height:40px;padding:0 14px;border-radius:20px;font-size:15px;font-weight:600;color:var(--ink);background:none}
+.lmpTop #lmpOk{background:var(--acc);color:#111}
+#lmpMap{flex:1;background:#1c1c1e}
+.lmpPin{position:absolute;left:50%;top:calc(50% + 28px);width:38px;height:38px;margin:-38px 0 0 -19px;pointer-events:none;z-index:500;filter:drop-shadow(0 3px 4px rgba(0,0,0,.5))}
+.lmpPin svg{width:100%;height:100%}
+.lmpPin path{fill:var(--acc);stroke:#111;stroke-width:1}
+.lmpTip{position:absolute;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 18px);z-index:500;margin:0;padding:10px 14px;border-radius:12px;background:rgba(20,20,22,.88);color:#ddd;font-size:13px;text-align:center;pointer-events:none}

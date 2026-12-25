@@ -48,6 +48,24 @@ async function cloud(){
 }
 const cloudMe = () => LG.me;
 
+/* ── 지도에서 직접 고르기: 지도를 움직여 가운데 핀에 맞추고 '이 위치로' ── */
+async function pickOnMap(){
+  let el = $('lmp'); if (!el){ el = document.createElement('div'); el.id = 'lmp';
+    el.innerHTML = `<div class="lmpTop"><button id="lmpNo">취소</button><b>지도에서 고르기</b><button id="lmpOk">이 위치로</button></div><div id="lmpMap"></div><div class="lmpPin"><svg viewBox="0 0 24 24"><path d="M12 22s-7-6.4-7-12a7 7 0 0 1 14 0c0 5.6-7 12-7 12z"/><circle cx="12" cy="10" r="2.6" fill="#111"/></svg></div><p class="lmpTip">지도를 움직여 핀을 장소에 맞춰요. 두 손가락으로 넓히면 더 자세히 보여요.</p>`;
+    document.body.appendChild(el); }
+  el.hidden = false; haptic('light');
+  loadCss('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css');
+  try{ if (!window.L) await loadScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'); }catch(e){ el.hidden = true; toast('지도를 불러오지 못했어요'); return; }
+  const L = window.L, c = LG.place || LG.bias || {lat:33.38, lng:126.55}, z = (LG.place || LG.bias) ? 16 : 10;
+  if (!LG.pmap){ LG.pmap = L.map('lmpMap', {zoomControl:false, attributionControl:true});
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, className:'lgTiles', attribution:'© OpenStreetMap'}).addTo(LG.pmap); }
+  LG.pmap.setView([c.lat, c.lng], z); setTimeout(() => LG.pmap.invalidateSize(), 60);
+  const close = () => { el.hidden = true; };
+  $('lmpNo').onclick = close;
+  $('lmpOk').onclick = async () => { const ct = LG.pmap.getCenter(); close(); $('lwrPlace').textContent = '고른 곳의 이름을 찾는 중…'; $('lwrAddr').textContent = '';
+    const p = await reverse(+ct.lat.toFixed(6), +ct.lng.toFixed(6)); LG.place = p; LG.placeSrc = '지도에서 고름'; syncPlace(); haptic('tick'); };
+}
+
 /* ── 사진 줄이기 ── */
 async function shrink(blob, max=1600){
   const bm = await createImageBitmap(blob); const k = Math.min(1, max/Math.max(bm.width, bm.height));
@@ -67,7 +85,21 @@ async function nominatim(path){ const wait = 1100 - (Date.now()-lastGeo); if (wa
   const r = await fetch('https://nominatim.openstreetmap.org/' + path + (path.includes('?')?'&':'?') + 'format=jsonv2&accept-language=ko'); if (!r.ok) throw 0; return r.json(); }
 async function reverse(lat, lng){ try{ const r = await nominatim(`reverse?lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`); return placeFrom(r, lat, lng); }
   catch(e){ return {name:'', area:'', addr:'', lat, lng}; } }
-async function search(q){ const r = await nominatim(`search?q=${encodeURIComponent(q)}&countrycodes=kr&limit=6&addressdetails=1`); return (r||[]).map(x => placeFrom(x)); }
+/* 검색 위치 기준: 지금 고른 장소 → 사진 위치 → 제주 */
+const biasAt = () => LG.place || LG.bias || {lat:33.38, lng:126.55};
+async function photon(q){ const b = biasAt(), ac = new AbortController(), to = setTimeout(() => ac.abort(), 7000);
+  try{ const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lat=${b.lat}&lon=${b.lng}`, {signal:ac.signal}); if (!r.ok) throw 0;
+    const j = await r.json(); return (j.features||[]).filter(f => (f.properties.countrycode||'').toUpperCase()==='KR').map(f => { const a = f.properties, c = f.geometry.coordinates;
+      const area = a.locality || a.district || a.city || ''; return {name:a.name || [a.street, a.housenumber].filter(Boolean).join(' ') || area, area, addr:[a.state, a.city||a.county, a.district||a.locality].filter((v,i,arr) => v && arr.indexOf(v)===i).join(' '), lat:+c[1], lng:+c[0]}; }); }
+  finally{ clearTimeout(to); } }
+async function nomi(q){ const r = await nominatim(`search?q=${encodeURIComponent(q)}&countrycodes=kr&limit=8&addressdetails=1`); return (r||[]).map(x => placeFrom(x)); }
+async function search(q){
+  let out = []; try{ out = await photon(q); }catch(e){ out = []; }
+  if (!out.length){ try{ out = await nomi(q); }catch(e){} }
+  /* '함덕해수욕장'처럼 붙여 쓴 이름은 띄어서 한 번 더 */
+  if (!out.length){ const sp = q.replace(/(해수욕장|해변|오름|공원|시장|카페|식당|박물관|미술관|폭포|항|포구|해안도로|올레|마을|리|동|읍|면)$/, ' $1').trim(); if (sp !== q){ try{ out = await nomi(sp); }catch(e){} } }
+  const seen = new Set(); return out.filter(p => { const k = p.name+'|'+p.lat.toFixed(3)+'|'+p.lng.toFixed(3); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
+}
 function hereNow(){ return new Promise((ok, no) => { if (!navigator.geolocation) return no(new Error('no geo'));
   navigator.geolocation.getCurrentPosition(p => ok({lat:p.coords.latitude, lng:p.coords.longitude}), no, {enableHighAccuracy:true, timeout:15000, maximumAge:60000}); }); }
 /* 위치 공개 범위대로 줄여서 저장해요: 정확한 장소 / 동네까지만 / 숨기기 */
@@ -238,7 +270,8 @@ function drawPick(){
 async function fillFromPhotos(){
   const s = (S.shots||[]).find(x => x.id===LG.sel[0]); if (!s) return;
   const when = (s.cfg && s.cfg.when) || s.t; if (when && LG.whenAuto) $('lwrWhen').value = toLocalInput(when);
-  const g = s.cfg && s.cfg.geo;
+  const gs = LG.sel.map(id => (S.shots||[]).find(x => x.id===id)).find(x => x && x.cfg && x.cfg.geo); /* 고른 사진 중 위치가 있는 첫 장 */
+  const g = gs && gs.cfg.geo; if (g) LG.bias = g;
   if (g && !LG.place){ $('lwrPlace').textContent = '사진 위치로 장소 찾는 중…'; const p = await reverse(g.lat, g.lng); if (!LG.place){ LG.place = p; LG.placeSrc = '사진 위치로 찾음'; syncPlace(); } }
 }
 function syncPlace(){
@@ -371,12 +404,13 @@ function build(){
       <div class="lwrL"><span>스튜디오에서 고르기</span><span id="lwrCount"></span></div><div class="lwrGrid" id="lwrGrid"></div>
       <label class="lwrRow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><input type="datetime-local" id="lwrWhen" aria-label="날짜와 시간"></label>
       <div class="lwrRow lwrPl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span class="pt"><b id="lwrPlace"></b><small id="lwrAddr"></small></span><button id="lwrClr" aria-label="장소 빼기">×</button><button id="lwrHere">지금 위치</button></div>
+      <button class="lwrMapB" id="lwrMapB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>지도에서 직접 고르기</button>
       <form class="lwrQ" id="lwrQf"><input id="lwrQ" placeholder="장소 이름으로 찾기 (예: 함덕해수욕장)" aria-label="장소 검색" enterkeyhint="search"><button>찾기</button></form>
       <div class="lwrRes" id="lwrRes" hidden></div>
       <label class="lwrL" for="lwrMemo"><span>메모</span></label><textarea id="lwrMemo" maxlength="2000" placeholder="그날의 이야기를 남겨요"></textarea>
       <div class="lwrL"><span>이 기록의 위치 공개</span></div>
       <div class="lgSeg2" id="lwrLv"><button data-lv="exact">정확한 장소</button><button data-lv="area">동네까지만</button><button data-lv="hide">숨기기</button></div>
-      <small class="lwrFoot">장소 이름은 오픈스트리트맵(© OpenStreetMap)으로 찾아요.</small>
+      <small class="lwrFoot">장소 이름과 지도는 오픈스트리트맵(© OpenStreetMap)과 Photon으로 찾아요.</small>
     </div>`;
   document.body.appendChild(w);
 
@@ -411,12 +445,13 @@ function wire(){
   $('lwrNo').onclick = closeWrite; $('lwrGo').onclick = submitWrite;
   $('lwrGrid').onclick = e => { const b = e.target.closest('[data-sid]'); if (!b) return; const id = b.dataset.sid, k = LG.sel.indexOf(id);
     if (k>=0) LG.sel.splice(k,1); else if (LG.sel.length < 10) LG.sel.push(id); else { toast('한 번에 10장까지 올릴 수 있어요'); return; }
-    haptic('tick'); drawPick(); if (LG.sel.length===1 && k<0) fillFromPhotos(); };
+    haptic('tick'); drawPick(); if (k<0 && (LG.sel.length===1 || !LG.place)) fillFromPhotos(); };
   $('lwrWhen').oninput = () => { LG.whenAuto = false; };
   $('lwrHere').onclick = async () => { $('lwrPlace').textContent = '지금 위치를 찾는 중…'; $('lwrAddr').textContent = '';
     try{ const g = await hereNow(); const p = await reverse(g.lat, g.lng); LG.place = p; LG.placeSrc = '지금 위치'; syncPlace(); haptic('tick'); }
     catch(e){ syncPlace(); toast('위치를 찾지 못했어요. 위치 권한을 확인해 주세요'); } };
   $('lwrClr').onclick = () => { LG.place = null; syncPlace(); };
+  $('lwrMapB').onclick = pickOnMap;
   $('lwrQf').onsubmit = async e => { e.preventDefault(); const q = $('lwrQ').value.trim(); if (!q) return; const box = $('lwrRes'); box.hidden = false; box.innerHTML = '<p>찾는 중…</p>';
     try{ const rs = await search(q); LG.found = rs;
       box.innerHTML = rs.length ? rs.map((r,i) => `<button data-fi="${i}"><b>${esc(r.name||r.area)}</b><small>${esc(r.addr)}</small></button>`).join('') : '<p>찾지 못했어요. 다른 이름으로 찾아보세요.</p>'; }
@@ -473,6 +508,7 @@ const prevBack = window.__appBack;
 window.__appBack = () => {
   if (!$('lgAsk').hidden){ $('lgAskNo').onclick(); return true; }
   if (!$('lgDelAsk').hidden){ $('lgDelAsk').hidden = true; return true; }
+  if ($('lmp') && !$('lmp').hidden){ $('lmp').hidden = true; return true; }
   if ($('ltp').classList.contains('on')){ $('ltp').classList.remove('on'); return true; }
   if ($('lsh').classList.contains('on')){ closeShare(); return true; }
   if ($('lwr').classList.contains('on')){ closeWrite(); return true; }

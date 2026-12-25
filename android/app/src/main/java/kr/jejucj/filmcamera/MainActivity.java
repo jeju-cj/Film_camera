@@ -121,7 +121,24 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        if (state != null) web.restoreState(state); else web.loadUrl(APP_URL);
+        String auth = authUrl(getIntent());
+        if (auth != null) web.loadUrl(auth); else if (state != null) web.restoreState(state); else web.loadUrl(APP_URL);
+    }
+
+    /* 메일의 로그인 링크(jejufilm://auth#...)로 열리면 로그인 정보를 붙여 앱 페이지를 열어요 */
+    private String authUrl(Intent i) {
+        Uri d = i == null ? null : i.getData();
+        if (d == null || !"jejufilm".equals(d.getScheme()) || !"auth".equals(d.getHost())) return null;
+        String f = d.getEncodedFragment();
+        return (f == null || f.isEmpty()) ? APP_URL : APP_URL + "#" + f;
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        String auth = authUrl(i);
+        if (auth != null && web != null) web.loadUrl(auth);
     }
 
     @Override

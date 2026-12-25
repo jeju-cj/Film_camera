@@ -97,12 +97,15 @@ alter table public.members enable row level security;
 alter table public.posts enable row level security;
 alter table public.comments enable row level security;
 
-revoke all on public.trips, public.members, public.posts, public.comments from anon;
-revoke insert, update on public.trips from authenticated;
+-- 앱이 쓸 수 있는 것만 정확히 열어요 (프로젝트 만들 때 고른 자동 설정과 상관없이 같게)
+grant usage on schema public to authenticated;
+revoke all on public.trips, public.members, public.posts, public.comments from anon, authenticated;
+grant select, delete on public.trips to authenticated;
 grant update (title, invite_role) on public.trips to authenticated;
-revoke insert, update on public.members from authenticated;
+grant select, delete on public.members to authenticated;
 grant update (name) on public.members to authenticated;
-revoke update on public.posts, public.comments from authenticated;
+grant select, insert, delete on public.posts, public.comments to authenticated;
+grant execute on function public.is_member(uuid), public.can_write(uuid), public.is_owner(uuid) to authenticated;
 
 drop policy if exists "trips read" on public.trips;
 drop policy if exists "trips edit" on public.trips;

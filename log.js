@@ -276,7 +276,7 @@ async function submitWrite(){
 /* ── 새 로그 · 참여 · 이름 ── */
 function ask(title, fields, okLabel){ return new Promise(ok => {
   $('lgAskT').textContent = title;
-  $('lgAskF').innerHTML = fields.map((f,i) => `<label>${esc(f.label)}<input data-k="${f.k}" maxlength="${f.max||40}" value="${esc(f.value||'')}" placeholder="${esc(f.ph||'')}" ${i?'':'autofocus'}></label>${f.note?`<small>${esc(f.note)}</small>`:''}`).join('');
+  $('lgAskF').innerHTML = fields.map((f,i) => `<label>${esc(f.label)}<input data-k="${f.k}"${f.pw?' type="password" autocomplete="current-password"':''} maxlength="${f.max||40}" value="${esc(f.value||'')}" placeholder="${esc(f.ph||'')}" ${i?'':'autofocus'}></label>${f.note?`<small>${esc(f.note)}</small>`:''}`).join('');
   $('lgAskOk').textContent = okLabel || '확인'; $('lgAsk').hidden = false;
   setTimeout(() => { const i = $('lgAskF').querySelector('input'); i && i.focus(); }, 60);
   const done = v => { $('lgAsk').hidden = true; $('lgAskOk').onclick = $('lgAskNo').onclick = null; ok(v); };

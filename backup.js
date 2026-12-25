@@ -33,7 +33,7 @@ function draw(){
   const shots = S.shots || [], n = shots.length, r = BK.remote;
   const done = r ? shots.filter(s => r.has(s.id)).length : 0, todo = n - done, onlyCloud = r ? [...r].filter(id => !shots.some(s => s.id===id)).length : 0;
   const acct = linked()
-    ? `<div class="bkCard ok"><b>이메일 연결됨</b><span>${esc(BK.user.email)}</span><small>앱을 지우고 새로 깔아도 이 이메일로 돌아오면 스튜디오 백업과 마이로그 권한이 그대로예요.</small></div>`
+    ? `<div class="bkCard ok"><b>이메일 연결됨</b><span>${esc(BK.user.email)}</span><small>앱을 지우고 새로 깔아도 이 이메일로 돌아오면 스튜디오 백업과 마이로그 권한이 그대로예요. 비밀번호를 정해 두면 메일 없이 바로 돌아와요.</small><button class="bkLinkBtn" id="bkPw">비밀번호 정하기</button></div>`
     : `<div class="bkCard"><b>이메일이 아직 연결 안 됐어요</b><small>지금은 이 폰의 앱으로만 알아봐요. 앱을 지우면 마이로그 권한을 잃고 백업도 못 찾아요.</small><button class="lshBig" id="bkLink">이메일 연결하기</button></div>`;
   const back = `<button class="bkLinkBtn" id="bkLogin">새로 깐 앱이라면: 이메일로 돌아오기</button>`;
   const backup = `<div class="lshL">스튜디오 백업</div><div class="bkCard"><div class="bkNums"><div><b>${n}</b><small>이 폰의 스튜디오</small></div><div><b>${r ? done : '–'}</b><small>백업됨</small></div><div><b>${r ? onlyCloud : '–'}</b><small>백업에만 있음</small></div></div>
@@ -61,17 +61,27 @@ async function linkEmail(){
     }
   }catch(e){ console.warn(e); prog(errText(e, '이메일을 연결하지 못했어요'), 'err'); }
 }
-/* ── 새로 깐 앱에서 돌아오기 ── */
+/* ── 새로 깐 앱에서 돌아오기: 비밀번호를 정해 뒀으면 바로, 아니면 메일 링크로 ── */
 async function login(){
-  const v = await X.ask('이메일로 돌아오기', [{k:'e', label:'예전에 연결한 이메일', ph:'이메일', max:80}], '메일 받기'); if (!v || !v.e) return;
+  const v = await X.ask('이메일로 돌아오기', [{k:'e', label:'예전에 연결한 이메일', ph:'이메일', max:80}, {k:'p', label:'비밀번호 (정해 뒀다면, 없으면 비워 두면 메일이 가요)', ph:'비밀번호', max:72, pw:true}], '돌아오기'); if (!v || !v.e) return;
   const email = v.e.trim().toLowerCase();
-  try{ const sb = await me(); prog('메일을 보내는 중…'); const r = await sb.auth.signInWithOtp({email, options:{shouldCreateUser:false, emailRedirectTo: backTo()}}); if (r.error) throw r.error; prog('메일을 보냈어요', 'ok');
-    const c = await X.ask('메일을 확인해 주세요', [{k:'c', label:'메일의 링크를 누르면 앱으로 돌아와 바로 연결돼요. 숫자 코드가 왔다면 여기에 넣어요.', ph:'코드 (없으면 닫기)', max:10}], '확인');
+  try{ const sb = await me();
+    if (v.p){ prog('연결하는 중…'); const r = await sb.auth.signInWithPassword({email, password:v.p}); if (r.error) throw r.error;
+      haptic('confirm'); prog('다시 연결했어요', 'ok'); X.refresh(); await open(); return; }
+    prog('메일을 보내는 중…'); const r = await sb.auth.signInWithOtp({email, options:{shouldCreateUser:false, emailRedirectTo: backTo()}}); if (r.error) throw r.error; prog('메일을 보냈어요', 'ok');
+    const c = await X.ask('메일을 확인해 주세요', [{k:'c', label:'메일의 Sign in을 누르면 앱으로 돌아와 바로 연결돼요. 숫자 코드가 왔다면 여기에 넣어요.', ph:'코드 (없으면 닫기)', max:10}], '확인');
     const code = c && (c.c||'').trim(); if (!code) return;
     const vr = await sb.auth.verifyOtp({email, token:code, type:'email'});
     if (!vr.error){ haptic('confirm'); prog('다시 연결했어요', 'ok'); X.refresh(); await open(); return; }
     toast('코드가 맞지 않아요');
-  }catch(e){ console.warn(e); prog(errText(e, '돌아오지 못했어요'), 'err'); }
+  }catch(e){ console.warn(e); prog(/invalid login|credentials/i.test(e && e.message || '') ? '이메일이나 비밀번호가 맞지 않아요' : errText(e, '돌아오지 못했어요'), 'err'); }
+}
+/* ── 비밀번호 정하기: 다음에 앱을 새로 깔 때 메일 없이 돌아올 수 있어요 ── */
+async function setPw(){
+  const v = await X.ask('비밀번호 정하기', [{k:'p', label:'8자 이상, 다음에 앱을 새로 깔 때 이메일과 같이 넣어요', ph:'새 비밀번호', max:72, pw:true}, {k:'q', label:'한 번 더', ph:'새 비밀번호 확인', max:72, pw:true}], '정하기'); if (!v || !v.p) return;
+  if (v.p.length < 8){ toast('8자 이상으로 정해 주세요'); return; } if (v.p !== v.q){ toast('두 번 넣은 비밀번호가 달라요'); return; }
+  try{ const sb = await me(); const r = await sb.auth.updateUser({password:v.p}); if (r.error) throw r.error; haptic('confirm'); prog('비밀번호를 정했어요', 'ok'); }
+  catch(e){ console.warn(e); prog(/weak|short|least/i.test(e && e.message || '') ? '더 길거나 어려운 비밀번호로 해 주세요' : '비밀번호를 정하지 못했어요', 'err'); }
 }
 /* 메일 링크로 돌아왔을 때 (주소 뒤에 로그인 정보가 붙어 와요) */
 async function fromLink(){
@@ -133,7 +143,7 @@ $('bkBtn').onclick = open; $('bkRow').onclick = () => { document.querySelectorAl
 $('bk').addEventListener('click', e => {
   if (e.target === $('bk')){ $('bk').classList.remove('on'); return; }
   const id = e.target.closest('button') && e.target.closest('button').id;
-  if (id==='bkLink') linkEmail(); else if (id==='bkLogin') login(); else if (id==='bkUp') up(); else if (id==='bkDown') down();
+  if (id==='bkLink') linkEmail(); else if (id==='bkLogin') login(); else if (id==='bkPw') setPw(); else if (id==='bkUp') up(); else if (id==='bkDown') down();
 });
 const prevBack = window.__appBack;
 fromLink();

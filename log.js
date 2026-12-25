@@ -569,7 +569,7 @@ function openPv(p, i){
   T.innerHTML = p.urls.map(u => `<div class="lpvS"><img src="${esc(u)}" alt="" draggable="false"></div>`).join('');
   $('lpvCap').textContent = [fmtDay(p.at)+' '+fmtTime(p.at), p.place && p.place.name].filter(Boolean).join(' · ');
   $('lpvL').hidden = $('lpvR').hidden = PV.n < 2;
-  const V = $('lpv'); V.hidden = false; V.style.background = ''; T.style.transform = '';
+  const V = $('lpv'); if (V.parentNode !== document.body) document.body.appendChild(V); V.hidden = false; V.style.background = ''; T.style.transform = '';
   requestAnimationFrame(() => { T.style.scrollBehavior = 'auto'; T.scrollLeft = i * T.clientWidth; T.style.scrollBehavior = ''; pvCount(); V.classList.add('on'); });
   haptic('light');
 }

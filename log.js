@@ -105,7 +105,7 @@ function hereNow(){ return new Promise((ok, no) => { if (!navigator.geolocation)
 /* 위치 공개 범위대로 줄여서 저장해요: 정확한 장소 / 동네까지만 / 숨기기 */
 function reducePlace(p, level){
   if (!p || level==='hide') return {name:'', area:'', addr:'', lat:null, lng:null};
-  if (level==='area') return {name:p.area || p.addr.split(' ').pop() || '', area:p.area, addr:p.addr, lat:p.lat==null?null:Math.round(p.lat*100)/100, lng:p.lng==null?null:Math.round(p.lng*100)/100};
+  if (level==='area') return {name:(p.custom && p.name) || p.area || (p.addr||'').split(' ').pop() || '', area:p.area, addr:p.addr, lat:p.lat==null?null:Math.round(p.lat*100)/100, lng:p.lng==null?null:Math.round(p.lng*100)/100};
   return {...p};
 }
 const gmap = (p, level) => `https://maps.google.com/maps?q=${p.lat},${p.lng}&z=${level==='area'?13:16}&hl=ko&output=embed`;
@@ -217,7 +217,7 @@ function drawTrip(){
   let day = '';
   ps.forEach(p => { const d = fmtDay(p.at); if (d!==day){ day = d; h += `<div class="lgDay">${d}</div>`; }
     const c = colorOf(t, p.author);
-    const ph = p.urls.length===1 ? `<img class="lgPh1" src="${esc(p.urls[0])}" alt="" loading="lazy">` : p.urls.length ? `<div class="lgPhs">${p.urls.map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join('')}</div>` : '';
+    const ph = p.urls.length===1 ? `<img class="lgPh1" src="${esc(p.urls[0])}" alt="사진 크게 보기" loading="lazy" data-pv="${p.id}" data-i="0">` : p.urls.length ? `<div class="lgPhs">${p.urls.map((u,i) => `<img src="${esc(u)}" alt="사진 크게 보기" loading="lazy" data-pv="${p.id}" data-i="${i}">`).join('')}</div>` : '';
     const map = p.place && p.place.lat!=null ? `<button class="lgGm" data-gm="${p.id}" aria-label="${esc(p.place.name||'이곳')} 구글 지도로 열기"><iframe src="${esc(gmap(p.place, p.level))}" loading="lazy" tabindex="-1" referrerpolicy="no-referrer-when-downgrade" title="${esc(p.place.name||'장소')} 지도"></iframe><span>구글 지도에서 열기 ›</span></button>` : '';
     const cm = t.where==='cloud' ? `<div class="lgCm" data-cm="${p.id}"><button class="lgCmT" data-cmt="${p.id}">${p.comments.length?`댓글 ${p.comments.length}`:'댓글 달기'}</button><div class="lgCmL" hidden>${p.comments.map(x => `<p><b style="color:${colorOf(t,x.author)}">${esc(x.author_name||'')}</b> ${esc(x.body)}</p>`).join('')}<form data-cmf="${p.id}"><input maxlength="300" placeholder="댓글을 남겨요" aria-label="댓글"><button>올리기</button></form></div></div>` : '';
     h += `<article class="lgPost" data-pid="${p.id}"><div class="lgPh"><span class="lgAv" style="background:${c}">${esc(initial(p.authorName))}</span><b>${esc(p.authorName||'')}</b><span>${fmtTime(p.at)}${p.place && p.place.name?` · ${esc(p.place.name)}`:''}</span>${p.mine || t.mine?`<button class="lgDel" data-del="${p.id}" aria-label="이 기록 지우기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>`:''}</div>
@@ -264,7 +264,7 @@ function openWrite(tripId, preset){
 function openEdit(p){
   const t = LG.cur; if (!t || !p) return;
   LG.edit = p; LG.writeTrip = t; LG.sel = []; LG.whenAuto = false; LG.keep = (p.urls||[]).map((u, i) => i);
-  LG.place = p.place && p.place.lat != null && p.level !== 'hide' ? {...p.place} : null; LG.placeSrc = '예전 장소'; LG.level = p.level==='hide' ? 'area' : (p.level||'area');
+  LG.place = p.place && (p.place.lat != null || p.place.name) && p.level !== 'hide' ? {...p.place, custom:!!p.place.name && p.place.name !== p.place.area} : null; LG.placeSrc = '예전 장소'; LG.level = p.level==='hide' ? 'area' : (p.level||'area');
   $('lwrTitle').textContent = '기록 고치기'; $('lwrGo').textContent = '저장'; $('lwrTripB').hidden = true; $('lwrKeepW').hidden = !(p.urls||[]).length;
   $('lwrMemo').value = p.memo || ''; $('lwrQ').value = ''; $('lwrRes').innerHTML = ''; $('lwrRes').hidden = true;
   $('lwrWhen').value = toLocalInput(p.at || Date.now());
@@ -274,7 +274,7 @@ function openEdit(p){
 function drawKeep(){ const p = LG.edit; if (!p) return;
   $('lwrKeep').innerHTML = LG.keep.map(i => `<div style="background-image:url(&quot;${p.urls[i]}&quot;)"><button data-kx="${i}" aria-label="이 사진 빼기">×</button></div>`).join('') || '<p class="lgEmpty">올린 사진을 모두 뺐어요.</p>'; }
 async function saveEdit(){
-  const p = LG.edit, t = LG.cur; if (!p || !t) return;
+  const p = LG.edit, t = LG.cur; if (!p || !t) return; ownName($('lwrQ').value);
   const memo = $('lwrMemo').value.trim(); const shots = LG.sel.map(id => (S.shots||[]).find(s => s.id===id)).filter(Boolean);
   if (LG.keep.length + shots.length > 10){ toast('사진은 한 기록에 10장까지예요'); return; }
   if (!memo && !shots.length && !LG.keep.length && !LG.place){ toast('사진, 메모, 장소 중 하나는 남겨 주세요'); return; }
@@ -320,9 +320,14 @@ function syncPlace(){
   $('lwrAddr').textContent = p ? [p.addr, LG.placeSrc].filter(Boolean).join(' · ') : '지금 위치나 검색으로 넣어요';
   $('lwrClr').hidden = !p;
 }
+/* 장소 칸에 직접 적은 이름: 지도 위치가 있으면 그대로 두고 이름만 바꿔요 */
+function ownName(q){ q = (q||'').trim().slice(0, 60); if (!q) return;
+  const o = LG.place; LG.place = o && o.lat != null ? {...o, name:q, custom:true} : {name:q, area:'', addr:'', lat:null, lng:null, custom:true};
+  LG.placeSrc = '직접 적음'; $('lwrQ').value = ''; $('lwrRes').hidden = true; syncPlace(); }
 function syncLevel(){ document.querySelectorAll('#lwrLv button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lv===LG.level)); }
 async function submitWrite(){
   if (LG.edit) return saveEdit();
+  ownName($('lwrQ').value);
   const t = LG.writeTrip; if (!t){ toast('올릴 로그를 먼저 골라 주세요'); $('lwrTripB').click(); return; }
   const memo = $('lwrMemo').value.trim(); const shots = LG.sel.map(id => (S.shots||[]).find(s => s.id===id)).filter(Boolean);
   if (!memo && !shots.length && !LG.place){ toast('사진, 메모, 장소 중 하나는 넣어 주세요'); return; }
@@ -436,6 +441,7 @@ function build(){
     <div class="lgvBody" id="lgvBody"></div>
     <button class="addFab" id="lgvAdd" aria-label="기록 올리기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
     <div class="selAsk" id="lgPmAsk" hidden><div><p>이 기록</p><div class="rw"><button id="lgPmEdit">고치기</button><button id="lgPmDel" class="del">지우기</button></div><button class="lgPmNo" id="lgPmNo">닫기</button></div></div>
+    <div id="lpv" hidden role="dialog" aria-label="사진 보기"><div class="lpvTop"><span id="lpvN"></span><button id="lpvX" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="lpvTrack" id="lpvT"></div><button class="lpvAr l" id="lpvL" aria-label="이전 사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><button class="lpvAr r" id="lpvR" aria-label="다음 사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button><div class="lpvCap" id="lpvCap"></div></div>
     <div class="selAsk" id="lgDelAsk" hidden><div><p id="lgDelT"></p><div class="rw"><button id="lgDelNo">취소</button><button id="lgDelYes" class="del">지우기</button></div></div></div>`;
   document.body.appendChild(v);
 
@@ -448,7 +454,7 @@ function build(){
       <label class="lwrRow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><input type="datetime-local" id="lwrWhen" aria-label="날짜와 시간"></label>
       <div class="lwrRow lwrPl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span class="pt"><b id="lwrPlace"></b><small id="lwrAddr"></small></span><button id="lwrClr" aria-label="장소 빼기">×</button><button id="lwrHere">지금 위치</button></div>
       <button class="lwrMapB" id="lwrMapB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>지도에서 직접 고르기</button>
-      <form class="lwrQ" id="lwrQf"><input id="lwrQ" placeholder="장소 이름으로 찾기 (예: 함덕해수욕장)" aria-label="장소 검색" enterkeyhint="search"><button>찾기</button></form>
+      <form class="lwrQ" id="lwrQf"><input id="lwrQ" placeholder="장소 찾기 또는 이름 직접 적기 (예: 함덕해수욕장)" aria-label="장소 검색" enterkeyhint="search"><button>찾기</button></form>
       <div class="lwrRes" id="lwrRes" hidden></div>
       <label class="lwrL" for="lwrMemo"><span>메모</span></label><textarea id="lwrMemo" maxlength="2000" placeholder="그날의 이야기를 남겨요"></textarea>
       <div class="lwrL"><span>이 기록의 위치 공개</span></div>
@@ -470,11 +476,13 @@ function build(){
 
 /* ── 이벤트 ── */
 function wire(){
+  pvWire();
   $('lgSeg').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; LG.filter = b.dataset.f; haptic('tick'); renderLog(); };
   $('lgList').onclick = e => { const b = e.target.closest('[data-id]'); if (b) openTrip(b.dataset.id); };
   $('lgNew').onclick = newTrip; $('lgJoin').onclick = () => joinTrip('');
   $('lgvBack').onclick = closeTrip; $('lgvShare').onclick = openShare; $('lgvAdd').onclick = () => openWrite(LG.cur && LG.cur.id);
   $('lgvBody').addEventListener('click', e => {
+    const pv = e.target.closest('[data-pv]'); if (pv){ const p = LG.posts.find(x => x.id===pv.dataset.pv); if (p) openPv(p, +pv.dataset.i||0); return; }
     const gm = e.target.closest('[data-gm]'); if (gm){ const p = LG.posts.find(x => x.id===gm.dataset.gm); if (p) openExt(gopen(p.place)); return; }
     const ct = e.target.closest('[data-cmt]'); if (ct){ const l = ct.nextElementSibling; l.hidden = !l.hidden; if (!l.hidden) l.querySelector('input').focus(); return; }
     const d0 = e.target.closest('[data-del]'); if (d0){ const pp = LG.posts.find(x => x.id===d0.dataset.del); LG.delId = d0.dataset.del; if (pp && pp.mine){ $('lgPmAsk').hidden = false; haptic('light'); return; } }
@@ -502,10 +510,12 @@ function wire(){
   $('lwrClr').onclick = () => { LG.place = null; syncPlace(); };
   $('lwrMapB').onclick = pickOnMap;
   $('lwrQf').onsubmit = async e => { e.preventDefault(); const q = $('lwrQ').value.trim(); if (!q) return; const box = $('lwrRes'); box.hidden = false; box.innerHTML = '<p>찾는 중…</p>';
+    const own = `<button data-own="1" class="lwrOwn"><b>‘${esc(q)}’ 이름 그대로 쓰기</b><small>${LG.place && LG.place.lat != null ? '고른 위치는 그대로, 이름만 이걸로 저장해요' : '지도 없이 이 이름으로 저장해요'}</small></button>`;
     try{ const rs = await search(q); LG.found = rs;
-      box.innerHTML = rs.length ? rs.map((r,i) => `<button data-fi="${i}"><b>${esc(r.name||r.area)}</b><small>${esc(r.addr)}</small></button>`).join('') : '<p>찾지 못했어요. 다른 이름으로 찾아보세요.</p>'; }
-    catch(err){ box.innerHTML = '<p>지금은 찾을 수 없어요. 잠시 뒤에 다시 해 주세요.</p>'; } };
-  $('lwrRes').onclick = e => { const b = e.target.closest('[data-fi]'); if (!b) return; LG.place = LG.found[+b.dataset.fi]; LG.placeSrc = '검색'; $('lwrRes').hidden = true; syncPlace(); haptic('tick'); };
+      box.innerHTML = own + (rs.length ? rs.map((r,i) => `<button data-fi="${i}"><b>${esc(r.name||r.area)}</b><small>${esc(r.addr)}</small></button>`).join('') : '<p>검색 결과는 없어요.</p>'); }
+    catch(err){ box.innerHTML = own + '<p>지금은 검색이 안 돼요.</p>'; } };
+  $('lwrRes').onclick = e => { if (e.target.closest('[data-own]')){ ownName($('lwrQ').value); haptic('tick'); return; }
+    const b = e.target.closest('[data-fi]'); if (!b) return; LG.place = LG.found[+b.dataset.fi]; LG.placeSrc = '검색'; $('lwrQ').value = ''; $('lwrRes').hidden = true; syncPlace(); haptic('tick'); };
   $('lwrLv').onclick = e => { const b = e.target.closest('[data-lv]'); if (!b) return; LG.level = b.dataset.lv; syncLevel(); haptic('tick'); };
   $('lwrTripB').onclick = async () => { await loadTrips(); const ws = LG.trips.filter(canWrite);
     $('ltpList').innerHTML = ws.length ? ws.map(t => `<button data-tp="${esc(t.id)}"${LG.writeTrip && LG.writeTrip.id===t.id?' aria-pressed="true"':''}><b>${esc(t.title)}</b><small>${t.members.length>1?`함께 쓰는 중 · ${t.members.length}명`:t.where==='local'?'이 폰에만':'혼자 쓰는 중'}</small></button>`).join('') : '<p class="lgEmpty">아직 로그가 없어요.</p>';
@@ -552,12 +562,63 @@ async function doDel(){
   }catch(e){ console.warn(e); toast('하지 못했어요'); }
 }
 
+/* 사진 크게 보기: 옆으로 넘기기, 두 손가락 확대, 두 번 톡 확대, 아래로 내려 닫기 */
+const PV = {n:0, i:0, s:1, x:0, y:0, img:null};
+function openPv(p, i){
+  const T = $('lpvT'); PV.n = p.urls.length; PV.i = i; pvReset();
+  T.innerHTML = p.urls.map(u => `<div class="lpvS"><img src="${esc(u)}" alt="" draggable="false"></div>`).join('');
+  $('lpvCap').textContent = [fmtDay(p.at)+' '+fmtTime(p.at), p.place && p.place.name].filter(Boolean).join(' · ');
+  $('lpvL').hidden = $('lpvR').hidden = PV.n < 2;
+  const V = $('lpv'); V.hidden = false; V.style.background = ''; T.style.transform = '';
+  requestAnimationFrame(() => { T.style.scrollBehavior = 'auto'; T.scrollLeft = i * T.clientWidth; T.style.scrollBehavior = ''; pvCount(); V.classList.add('on'); });
+  haptic('light');
+}
+function closePv(){ const V = $('lpv'); V.classList.remove('on'); setTimeout(() => { V.hidden = true; $('lpvT').innerHTML = ''; }, 200); }
+function pvCount(){ $('lpvN').textContent = PV.n > 1 ? `${PV.i+1} / ${PV.n}` : ''; }
+function pvApply(){ if (PV.img) PV.img.style.transform = PV.s > 1 ? `translate(${PV.x}px,${PV.y}px) scale(${PV.s})` : ''; $('lpvT').classList.toggle('zoom', PV.s > 1); }
+function pvReset(){ if (PV.img) PV.img.style.transform = ''; PV.s = 1; PV.x = PV.y = 0; PV.img = null; const T = $('lpvT'); if (T) T.classList.remove('zoom'); }
+function pvClamp(){ const im = PV.img; if (!im) return; const mx = im.clientWidth*(PV.s-1)/2, my = im.clientHeight*(PV.s-1)/2; PV.x = Math.max(-mx, Math.min(mx, PV.x)); PV.y = Math.max(-my, Math.min(my, PV.y)); }
+function pvGo(d){ const T = $('lpvT'); pvReset(); T.scrollTo({left:(PV.i+d)*T.clientWidth, behavior:'smooth'}); }
+function pvWire(){
+  const V = $('lpv'), T = $('lpvT'); let st = null, lastTap = 0;
+  $('lpvX').onclick = closePv; $('lpvL').onclick = () => pvGo(-1); $('lpvR').onclick = () => pvGo(1);
+  T.addEventListener('scroll', () => { const i = Math.round(T.scrollLeft / Math.max(1, T.clientWidth)); if (i !== PV.i){ PV.i = Math.max(0, Math.min(PV.n-1, i)); if (PV.s > 1) pvReset(); pvCount(); } }, {passive:true});
+  const dist = t => Math.hypot(t[0].clientX-t[1].clientX, t[0].clientY-t[1].clientY);
+  T.addEventListener('touchstart', e => {
+    const img = T.children[PV.i] && T.children[PV.i].querySelector('img'); if (img !== PV.img){ if (PV.s > 1) pvReset(); PV.img = img; }
+    if (e.touches.length === 2){ st = {pinch:true, d0:dist(e.touches), s0:PV.s, x0:PV.x, y0:PV.y}; return; }
+    const t = e.touches[0]; st = {x:t.clientX, y:t.clientY, px:PV.x, py:PV.y, t:Date.now(), dir:'', moved:false};
+  }, {passive:true});
+  T.addEventListener('touchmove', e => { if (!st) return;
+    if (st.pinch && e.touches.length === 2){ e.preventDefault(); PV.s = Math.max(1, Math.min(4, st.s0 * dist(e.touches) / st.d0)); pvClamp(); pvApply(); return; }
+    if (st.pinch) return;
+    const t = e.touches[0], dx = t.clientX - st.x, dy = t.clientY - st.y;
+    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) st.moved = true;
+    if (PV.s > 1){ e.preventDefault(); PV.x = st.px + dx; PV.y = st.py + dy; pvClamp(); pvApply(); return; }
+    if (!st.dir && st.moved) st.dir = Math.abs(dy) > Math.abs(dx) ? 'v' : 'h';
+    if (st.dir === 'v' && dy > 0){ e.preventDefault(); T.style.transform = `translateY(${dy}px)`; V.style.background = `rgba(0,0,0,${Math.max(.35, 1 - dy/500)})`; }
+  }, {passive:false});
+  T.addEventListener('touchend', e => { if (!st) return; const s0 = st; if (e.touches.length) { if (s0.pinch) st = null; return; } st = null;
+    if (s0.pinch){ if (PV.s < 1.05) pvReset(); return; }
+    const dy = (e.changedTouches[0] || {}).clientY - s0.y;
+    if (s0.dir === 'v' && PV.s === 1){ if (dy > 110) closePv(); else { T.style.transition = 'transform .2s'; T.style.transform = ''; V.style.background = ''; setTimeout(() => { T.style.transition = ''; }, 220); } return; }
+    if (!s0.moved && Date.now() - s0.t < 260){ const now = Date.now();
+      if (now - lastTap < 300){ lastTap = 0; const t = e.changedTouches[0];
+        if (PV.s > 1) pvReset(); else if (PV.img){ const r = PV.img.getBoundingClientRect(); PV.s = 2.5; PV.x = (r.left + r.width/2 - t.clientX) * 1.5; PV.y = (r.top + r.height/2 - t.clientY) * 1.5; pvClamp(); pvApply(); }
+        PV.img && (PV.img.style.transition = 'transform .22s', setTimeout(() => { if (PV.img) PV.img.style.transition = ''; }, 240));
+      } else lastTap = now; }
+  });
+  T.addEventListener('dblclick', e => { const img = e.target.closest('img'); if (!img) return; PV.img = img; if (PV.s > 1) pvReset(); else { PV.img = img; PV.s = 2.5; pvApply(); } });
+  document.addEventListener('keydown', e => { if (V.hidden) return; if (e.key === 'Escape') closePv(); else if (e.key === 'ArrowLeft') pvGo(-1); else if (e.key === 'ArrowRight') pvGo(1); });
+}
+
 /* 뒤로 가기 버튼: 마이로그 화면부터 닫아요 */
 const prevBack = window.__appBack;
 window.__appBack = () => {
   if (!$('lgAsk').hidden){ $('lgAskNo').onclick(); return true; }
   if (!$('lgDelAsk').hidden){ $('lgDelAsk').hidden = true; return true; }
   if (!$('lgPmAsk').hidden){ $('lgPmAsk').hidden = true; return true; }
+  if (!$('lpv').hidden){ closePv(); return true; }
   if ($('lmp') && !$('lmp').hidden){ $('lmp').hidden = true; return true; }
   if ($('ltp').classList.contains('on')){ $('ltp').classList.remove('on'); return true; }
   if ($('lsh').classList.contains('on')){ closeShare(); return true; }

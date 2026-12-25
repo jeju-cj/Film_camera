@@ -526,3 +526,5 @@ h2.t{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:6px 0 2px}
 .bkNums b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
 .bkFoot{display:block;margin-top:8px}
 .bkLinkBtn{display:block;width:100%;margin-top:8px;min-height:44px;border-radius:12px;background:none;color:var(--acc);font-size:14px;font-weight:600}
+/* 지도 바탕(오픈스트리트맵)을 앱의 어두운 화면에 맞게 */
+.lgTiles{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.7)}

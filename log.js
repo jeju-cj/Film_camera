@@ -201,7 +201,7 @@ async function drawMap(pins, t){
     if (!window.L) await loadScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js');
     const el = $('lgMapBox'); if (!el) return;
     const L = window.L; const m = L.map(el, {zoomControl:false, dragging:false, scrollWheelZoom:false, attributionControl:true, tap:false});
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {maxZoom:18, subdomains:'abcd', attribution:'© OpenStreetMap · © CARTO'}).addTo(m);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, className:'lgTiles', attribution:'© OpenStreetMap'}).addTo(m);
     const ll = pins.map(p => [p.place.lat, p.place.lng]);
     if (ll.length > 1) L.polyline(ll, {color:'#ff9f0a', weight:2, opacity:.7, dashArray:'4 6'}).addTo(m);
     pins.forEach(p => L.circleMarker([p.place.lat, p.place.lng], {radius:7, color:'#000', weight:2, fillColor:colorOf(t, p.author), fillOpacity:1}).addTo(m).bindTooltip(esc(p.place.name||''), {direction:'top'}));

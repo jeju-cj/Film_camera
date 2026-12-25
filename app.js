@@ -1,9 +1,9 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.25.5';
+const VERSION = '2.26.0';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
-const S = {capPos:null,capFont:'pen',capColor:'auto',capShadow:'soft',cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,geo:false,auto:true,flash:false,exp:0,zoom:1,
+const S = {capPos:null,capFont:'pen',capColor:'auto',capShadow:'soft',cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,geo:true,auto:true,flash:false,exp:0,zoom:1,
   mode:'photo',timer:0,mix:.7,mixSet:false,grainK:1,year:'now',facing:'environment',live:false,img:null,left:36,shots:[],busy:false,
   deck:false,tab:'cams',pScene:'day',pImg:null,hold:false,rec:null};
 const C = () => CAMS[S.cam];
@@ -20,7 +20,7 @@ document.addEventListener('pointerdown', e => { const b = e.target.closest('butt
 
 /* 설정 기억 */
 const PREF = 'filmcam-pref';
-function savePref(){ try{ localStorage.setItem(PREF, JSON.stringify({cam:C().id,cap:$('capText').value,capFont:S.capFont,capColor:S.capColor,capShadow:S.capShadow,mixV:2,mixSet:S.mixSet,brk:S.brk,auto:S.auto,snd:S.snd,geo:S.geo,mix:S.mix,grainK:S.grainK,year:S.year})) }catch(e){} }
+function savePref(){ try{ localStorage.setItem(PREF, JSON.stringify({cam:C().id,cap:$('capText').value,capFont:S.capFont,capColor:S.capColor,capShadow:S.capShadow,mixV:2,mixSet:S.mixSet,brk:S.brk,auto:S.auto,snd:S.snd,geo:S.geo,geoV:2,mix:S.mix,grainK:S.grainK,year:S.year})) }catch(e){} }
 function loadPref(){ try{ return JSON.parse(localStorage.getItem(PREF)||'{}') }catch(e){ return {} } }
 
 /* 스튜디오: 폰 안(IndexedDB)에 보관. 사진은 필터 입힌 결과와 원본(src), 찍을 때 설정(cfg)을 함께 둬서 나중에 필터를 바꿔도 겹치지 않아요 */
@@ -835,9 +835,10 @@ $('fxFab').onclick = () => { const ids = S.shots.filter(s => SEL.ids.has(s.id) &
   haptic('light'); openView(S.shots.findIndex(s => s.id===ids[0]), ids); };
 /* 스튜디오 + : 폰 사진첩에서 사진을 가져와 필터 없는 원본으로 담기(나중에 편집에서 필터·강도 입힘) */
 function loadImg(f){ return new Promise((ok, no) => { const im = new Image(), u = URL.createObjectURL(f); im.onload = () => { URL.revokeObjectURL(u); ok(im); }; im.onerror = () => { URL.revokeObjectURL(u); no(); }; im.src = u; }); }
-async function importPhoto(f){
+async function importPhoto(f, i){
   const im = await loadImg(f), w = im.naturalWidth, h = im.naturalHeight, sb = await srcBlob(im, w, h); if (!sb.blob) throw 0;
   const ex = window.LOG_EXIF ? await window.LOG_EXIF(f) : {};
+  const pg = window.__pickGeo && window.__pickGeo[i]; if (!ex.geo && pg) ex.geo = {lat:pg[0], lng:pg[1]}; /* 안드로이드가 파일에서 지운 위치를 앱이 원본에서 읽어 줘요 */
   const when = ex.when || f.lastModified || Date.now();
   const cfg = {cam:'raw', a:'src', zoom:1, capText:'', when, ...(ex.geo ? {geo:ex.geo} : {}), date:false, cap:false, leak:false, border:false, lcd:false, exp:0, mix:1, grainK:1, year:'now', flash:false};
   const id = Date.now()+'-'+Math.random().toString(36).slice(2,6);
@@ -847,7 +848,7 @@ async function importPhoto(f){
 $('addFile').onchange = async e => {
   const fs = [...(e.target.files||[])].filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name)); e.target.value = ''; if (!fs.length) return;
   if (SEL.on) selEnd(); toast(fs.length>1 ? `${fs.length}장을 가져오는 중…` : '가져오는 중…');
-  let n = 0; for (const f of fs){ try{ await importPhoto(f); n++; }catch(err){} }
+  let n = 0, i = 0; for (const f of fs){ try{ await importPhoto(f, i); n++; }catch(err){} i++; } window.__pickGeo = null;
   renderMy(); setThumb(); haptic('confirm');
   if (!n){ toast('사진을 가져오지 못했어요'); return; }
   if (n===1) openView(0);
@@ -888,6 +889,7 @@ window.__appBack = () => {
   const pf = loadPref(); const ci = CAMS.findIndex(c => c.id===pf.cam);
   if (typeof pf.cap==='string') $('capText').value = pf.cap; if (FONTS.some(f => f.id===pf.capFont)) S.capFont = pf.capFont; if (CCOL.some(f => f.id===pf.capColor)) S.capColor = pf.capColor; if (CSHD.some(f => f.id===pf.capShadow)) S.capShadow = pf.capShadow; loadShutter(); fntRows();
   ['brk','auto','snd','geo'].forEach(k => { if (typeof pf[k]==='boolean') S[k] = pf[k]; });
+  if (pf.geoV !== 2) S.geo = true; /* 2.26: 찍을 때 위치 담기를 기본으로 켜요 */
   if (pf.mixV===2){ if (typeof pf.mix==='number') S.mix = pf.mix; S.mixSet = !!pf.mixSet; } /* 예전 저장값(100%)은 한 번만 새 기본 70%로 */ if (typeof pf.grainK==='number') S.grainK = pf.grainK; if (['now','2003','1999'].includes(pf.year)) S.year = pf.year;
   pickCam(ci>=0?ci:0);
   $('curcam').innerHTML = camIco(C());

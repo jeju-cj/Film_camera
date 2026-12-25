@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.media.ExifInterface;
 import android.media.MediaActionSound;
 import android.net.Uri;
 import android.os.Build;
@@ -27,6 +28,7 @@ import android.webkit.WebViewClient;
 import android.widget.Toast;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
 
 /** 그해, 제주 웹앱 주소를 여는 앱. 기능은 웹 주소에서 받아 오므로 웹이 바뀌면 자동으로 바뀐다. */
@@ -34,7 +36,8 @@ public class MainActivity extends Activity {
     static final String ALBUM = "from제주";
     private static final String APP_URL = "https://jeju-cj.github.io/Film_camera/";
     private static final String APP_ORIGIN = "https://jeju-cj.github.io";
-    private static final int PICK = 41, CAM = 42, LOC = 43;
+    private static final int PICK = 41, CAM = 42, LOC = 43, MLOC = 44;
+    private Intent waitChooser, waitFiles;
     private GeolocationPermissions.Callback geoCb;
     private String geoOrigin;
     private WebView web;
@@ -113,12 +116,13 @@ public class MainActivity extends Activity {
                 if (multi) files.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 Intent chooser = Intent.createChooser(pick, "사진 가져올 앱");
                 chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{ files });
-                try { startActivityForResult(chooser, PICK); }
-                catch (Exception e) {
-                    try { startActivityForResult(Intent.createChooser(files, "사진 가져올 앱"), PICK); }
-                    catch (Exception e2) { pending = null; return false; }
+                // 사진의 찍은 위치를 읽으려면 '사진 위치' 권한이 필요해요 (처음 한 번 물어봐요)
+                if (Build.VERSION.SDK_INT >= 29 && checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                    waitChooser = chooser; waitFiles = files;
+                    requestPermissions(new String[]{ Manifest.permission.ACCESS_MEDIA_LOCATION }, MLOC);
+                    return true;
                 }
-                return true;
+                return openChooser(chooser, files);
             }
         });
         String auth = authUrl(getIntent());
@@ -141,8 +145,39 @@ public class MainActivity extends Activity {
         if (auth != null && web != null) web.loadUrl(auth);
     }
 
+    private boolean openChooser(Intent chooser, Intent files) {
+        try { startActivityForResult(chooser, PICK); return true; }
+        catch (Exception e) {
+            try { startActivityForResult(Intent.createChooser(files, "사진 가져올 앱"), PICK); return true; }
+            catch (Exception e2) { if (pending != null) pending.onReceiveValue(null); pending = null; return false; }
+        }
+    }
+
+    /* 고른 사진의 찍은 위치(GPS)를 원본에서 읽어요. 없으면 null */
+    private String readGeo(Uri u) {
+        Uri o = u;
+        try {
+            if (Build.VERSION.SDK_INT >= 29 && "media".equals(u.getAuthority())
+                    && checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                try { o = MediaStore.setRequireOriginal(u); } catch (Exception e) { o = u; }
+            }
+            InputStream in = getContentResolver().openInputStream(o);
+            if (in == null) return "null";
+            try {
+                ExifInterface ex = new ExifInterface(in);
+                float[] ll = new float[2];
+                if (ex.getLatLong(ll) && !(ll[0] == 0f && ll[1] == 0f)) return "[" + ll[0] + "," + ll[1] + "]";
+            } finally { in.close(); }
+        } catch (Exception e) { }
+        return "null";
+    }
+
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        if (code == MLOC && waitChooser != null) {
+            Intent c = waitChooser, f = waitFiles; waitChooser = null; waitFiles = null;
+            openChooser(c, f);
+        }
         if (code == CAM && camReq != null) {
             if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) camReq.grant(new String[]{ PermissionRequest.RESOURCE_VIDEO_CAPTURE });
             else camReq.deny();
@@ -167,8 +202,18 @@ public class MainActivity extends Activity {
                     for (int k = 0; k < n; k++) r[k] = data.getClipData().getItemAt(k).getUri();
                 } else if (data.getData() != null) r = new Uri[]{ data.getData() };
             }
-            pending.onReceiveValue(r);
-            pending = null;
+            final ValueCallback<Uri[]> cb = pending; pending = null;
+            final Uri[] got = r;
+            if (got == null) { cb.onReceiveValue(null); }
+            else {
+                // 사진 위치를 먼저 웹앱에 알려 주고 사진을 넘겨요
+                new Thread(() -> {
+                    StringBuilder js = new StringBuilder("window.__pickGeo=[");
+                    for (int k = 0; k < got.length; k++) { if (k > 0) js.append(','); js.append(readGeo(got[k])); }
+                    js.append("];");
+                    runOnUiThread(() -> web.evaluateJavascript(js.toString(), v -> cb.onReceiveValue(got)));
+                }).start();
+            }
         }
         super.onActivityResult(req, res, data);
     }

@@ -41,7 +41,10 @@ async function cloud(){
   LG.sb = LG.sb || window.supabase.createClient(CLOUD.url, CLOUD.key, {auth:{persistSession:true, autoRefreshToken:true, storageKey:'filmcam-log-auth'}});
   let { data:{ session } } = await LG.sb.auth.getSession();
   if (!session){ const r = await LG.sb.auth.signInAnonymously(); if (r.error) throw r.error; session = r.data.session; }
-  LG.me = session.user.id; return LG.sb;
+  LG.me = session.user.id;
+  if (!LG.authHooked){ LG.authHooked = true; LG.sb.auth.onAuthStateChange((ev, ss) => { const id = ss && ss.user ? ss.user.id : null;
+    if (id && id !== LG.me){ LG.me = id; LG.trips = []; LG.urls.clear(); if (S.deck && S.tab==='log') renderLog(); } }); }
+  return LG.sb;
 }
 const cloudMe = () => LG.me;
 
@@ -478,6 +481,7 @@ window.__appBack = () => {
 };
 
 /* 다른 화면과 잇기 */
+window.LOGX = { cloud, ask, hasCloud:HAS_CLOUD, me:() => LG.me, refresh:() => { LG.trips = []; LG.urls.clear(); if (S.deck && S.tab==='log') renderLog(); } };
 window.LOG = { render:renderLog, openWrite:(sid) => { (async () => { await loadTrips(); openWrite(null, sid); })(); } };
 
 build(); wire();

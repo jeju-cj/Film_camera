@@ -1,6 +1,6 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.24.4';
+const VERSION = '2.25.0';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {capPos:null,capFont:'pen',capColor:'auto',capShadow:'soft',cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,geo:false,auto:true,flash:false,exp:0,zoom:1,
@@ -909,5 +909,5 @@ async function checkUpdate(){
 }
 checkUpdate(); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 /* 마이로그(log.js)에서 쓰는 것들 */
-window.APPX = {$, S, APP, toast, haptic, prog, camName, shotCam, openDeck, setTab};
+window.APPX = {$, S, APP, toast, haptic, prog, camName, shotCam, openDeck, setTab, dbPut, renderMy, setThumb, closeSheets};
 }

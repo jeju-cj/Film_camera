@@ -156,3 +156,36 @@ do $$ begin
   begin alter publication supabase_realtime add table public.posts; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.comments; exception when duplicate_object then null; end;
 end $$;
+
+/* ── 스튜디오 클라우드 백업: 본인만 보고 쓰는 표와 비공개 보관함 ── */
+create table if not exists public.studio_backup (
+  owner uuid not null default auth.uid() references auth.users on delete cascade,
+  id text not null,
+  kind text not null default 'img' check (kind in ('img','vid')),
+  name text, t bigint, cfg jsonb, strip boolean not null default false,
+  blob_path text, src_path text, mime text,
+  created_at timestamptz not null default now(),
+  primary key (owner, id)
+);
+alter table public.studio_backup enable row level security;
+revoke all on public.studio_backup from anon, authenticated;
+grant select, insert, delete on public.studio_backup to authenticated;
+drop policy if exists "backup read" on public.studio_backup;
+drop policy if exists "backup add" on public.studio_backup;
+drop policy if exists "backup delete" on public.studio_backup;
+create policy "backup read" on public.studio_backup for select to authenticated using (owner = auth.uid());
+create policy "backup add" on public.studio_backup for insert to authenticated with check (owner = auth.uid());
+create policy "backup delete" on public.studio_backup for delete to authenticated using (owner = auth.uid());
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('studio', 'studio', false, 52428800, array['image/jpeg','image/png','image/webp','video/webm','video/mp4'])
+  on conflict (id) do update set public = false, file_size_limit = 52428800, allowed_mime_types = array['image/jpeg','image/png','image/webp','video/webm','video/mp4'];
+drop policy if exists "studio read" on storage.objects;
+drop policy if exists "studio add" on storage.objects;
+drop policy if exists "studio delete" on storage.objects;
+create policy "studio read" on storage.objects for select to authenticated
+  using (bucket_id = 'studio' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "studio add" on storage.objects for insert to authenticated
+  with check (bucket_id = 'studio' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "studio delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'studio' and (storage.foldername(name))[1] = auth.uid()::text);

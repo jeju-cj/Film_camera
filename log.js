@@ -139,19 +139,24 @@ function parseTiff(b, t){
 window.LOG_EXIF = exifOf; // 스튜디오에서 사진을 가져올 때 씀
 
 /* ── 로그 목록 불러오기 ── */
+/* 대표 사진: 고른 사진이 아직 있으면 그 사진, 없으면 첫 사진 */
+function localCover(t, ps){ const [pid, i] = (t.coverKey||'').split(':'); const q = ps.find(p => p.id===pid);
+  if (q && q.photos && q.photos[+i]) return q.photos[+i]; return (ps.slice().sort((a,b) => a.at-b.at).find(p => p.photos && p.photos.length)||{}).photos?.[0] || null; }
+const coverKey = (t, p, i) => t.where==='cloud' ? (p.paths||[])[i] : `${p.id}:${i}`;
 async function loadTrips(){
   const list = [];
   const lt = await lget('trips'); const lp = await lget('posts');
   for (const t of lt){ const ps = lp.filter(p => p.trip===t.id);
-    list.push({...t, where:'local', mine:true, role:'owner', members:[{uid:'me', name:nick()||'나'}], count:ps.length, photos:ps.reduce((n,p) => n+(p.photos||[]).length, 0), times:ps.map(p => p.at), cover:(ps.find(p => p.photos && p.photos.length)||{}).photos?.[0] || null}); }
+    list.push({...t, where:'local', mine:true, role:'owner', members:[{uid:'me', name:nick()||'나'}], count:ps.length, photos:ps.reduce((n,p) => n+(p.photos||[]).length, 0), times:ps.map(p => p.at), pick:t.coverKey||'', cover:localCover(t, ps)}); }
   if (HAS_CLOUD){ try{ const sb = await cloud();
-    const { data:mem } = await sb.from('members').select('trip, role, trips(id,title,owner,invite,invite_role,created_at)').eq('uid', cloudMe());
+    let { data:mem, error:me1 } = await sb.from('members').select('trip, role, trips(id,title,owner,invite,invite_role,created_at,cover)').eq('uid', cloudMe());
+    if (me1) ({ data:mem } = await sb.from('members').select('trip, role, trips(id,title,owner,invite,invite_role,created_at)').eq('uid', cloudMe()));
     const ids = (mem||[]).map(m => m.trip);
     let ps = [], allm = [];
     if (ids.length){ ps = (await sb.from('posts').select('trip,taken_at,photos').in('trip', ids)).data || []; allm = (await sb.from('members').select('trip,uid,name,role').in('trip', ids)).data || []; }
     for (const m of mem||[]){ const t = m.trips; if (!t) continue; const tp = ps.filter(p => p.trip===t.id);
-      const cov = (tp.slice().sort((a,b) => new Date(a.taken_at)-new Date(b.taken_at)).find(p => p.photos && p.photos.length)||{}).photos?.[0] || null;
-      list.push({id:t.id, where:'cloud', title:t.title, owner:t.owner, invite:t.invite, inviteRole:t.invite_role, created:new Date(t.created_at).getTime(), mine:t.owner===cloudMe(), role:m.role,
+      const cov = (t.cover && tp.some(p => (p.photos||[]).includes(t.cover))) ? t.cover : (tp.slice().sort((a,b) => new Date(a.taken_at)-new Date(b.taken_at)).find(p => p.photos && p.photos.length)||{}).photos?.[0] || null;
+      list.push({id:t.id, where:'cloud', title:t.title, owner:t.owner, invite:t.invite, inviteRole:t.invite_role, created:new Date(t.created_at).getTime(), mine:t.owner===cloudMe(), role:m.role, pick:t.cover||'',
         members:allm.filter(x => x.trip===t.id).sort((a,b) => (a.uid===t.owner?-1:0)-(b.uid===t.owner?-1:0)), count:tp.length, photos:tp.reduce((n,p) => n+(p.photos||[]).length, 0), times:tp.map(p => new Date(p.taken_at).getTime()), coverPath:cov}); }
   }catch(e){ console.warn(e); toast('클라우드에 연결하지 못했어요'); } }
   list.sort((a,b) => (Math.max(b.created||0, ...(b.times||[])) - Math.max(a.created||0, ...(a.times||[]))));
@@ -212,7 +217,8 @@ async function loadPosts(){
 function canWrite(t){ return t.where==='local' || t.role!=='read'; }
 function drawTrip(){
   const t = LG.cur; if (!t) return; const ps = LG.posts;
-  const cover = (ps.find(p => p.urls.length)||{}).urls?.[0];
+  let cover = (ps.find(p => p.urls.length)||{}).urls?.[0];
+  ps.forEach(p => p.urls.forEach((u, i) => { if (t.pick && coverKey(t, p, i)===t.pick) cover = u; }));
   const av = t.members.map(m => `<span class="lgAv" style="background:${colorOf(t,m.uid)}">${esc(initial(m.name))}</span>`).join('');
   const who = t.members.length>1 ? `${t.members.map(m => esc(m.name||'이름 없음')).join(' · ')}가 함께 쓰는 로그` : (t.where==='cloud'?'혼자 쓰는 중 · 공유로 초대할 수 있어요':'이 폰에만 저장된 로그');
   let h = `<div class="lgHero">${cover?`<img src="${esc(cover)}" alt="">`:''}<div class="lgHt"><small>${esc(range(ps.map(p => p.at)) || fmtShort(t.created||Date.now()))}</small><h1>${esc(t.title)}</h1><div class="lgWho">${t.members.length>1?`<span class="lgAvs">${av}</span>`:''}<span>${who}</span></div></div></div>`;
@@ -403,7 +409,7 @@ function openShare(){
   if (t.where==='local'){
     b.innerHTML = `<p class="lshNote">${HAS_CLOUD?'이 로그는 아직 이 폰에만 있어요. 함께 쓰기를 켜면 사진과 기록이 클라우드로 옮겨지고, 초대한 사람만 볼 수 있어요.':'함께 쓰기는 클라우드 연결이 끝나면 켜져요. 지금은 이 폰에만 저장돼요.'}</p>
       ${HAS_CLOUD?'<button class="lshBig" id="lshUp">함께 쓰기 켜기</button>':''}
-      <div class="lshRow"><button id="lshRen">로그 이름 바꾸기</button><button id="lshDelT" class="del">로그 지우기</button></div>`;
+      <div class="lshRow"><button id="lshCov">대표 사진 고르기</button><button id="lshRen">로그 이름 바꾸기</button><button id="lshDelT" class="del">로그 지우기</button></div>`;
   } else {
     const ms = t.members.map(m => `<div class="lshM"><span class="lgAv" style="background:${colorOf(t,m.uid)}">${esc(initial(m.name))}</span><span>${esc(m.name||'이름 없음')}${m.uid===cloudMe()?' (나)':''}</span>${m.uid===cloudMe()?'<button class="lshMe" data-nick="1">이름 바꾸기</button>':''}<small>${m.uid===t.owner?'만든 사람':m.role==='read'?'보기만':'같이 쓰기'}</small>${t.mine && m.uid!==t.owner?`<button data-kick="${m.uid}" aria-label="${esc(m.name)} 내보내기">내보내기</button>`:''}</div>`).join('');
     b.innerHTML = `<div class="lshL">함께 쓰는 사람</div><div class="lshMs">${ms}</div>
@@ -411,7 +417,7 @@ function openShare(){
       <div class="lshCode"><small>초대 코드</small><b>${esc(t.invite.toUpperCase())}</b></div>
       <div class="lshBtns"><button id="lshKakao"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v11H9l-5 4z"/></svg>카톡 등으로 보내기</button><button id="lshCopy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>초대 글 복사</button></div>
       <p class="lshNote">초대 코드를 받은 사람만 볼 수 있어요. ${t.mine?'코드를 바꾸면 예전 코드로는 더 들어올 수 없어요.':''}</p>
-      <div class="lshRow">${t.mine?'<button id="lshNew">초대 코드 바꾸기</button><button id="lshRen">로그 이름 바꾸기</button><button id="lshDelT" class="del">로그 지우기</button>':'<button id="lshNick">내 이름 바꾸기</button><button id="lshLeave" class="del">로그에서 나가기</button>'}</div>`;
+      <div class="lshRow">${t.mine?'<button id="lshCov">대표 사진 고르기</button><button id="lshNew">초대 코드 바꾸기</button><button id="lshRen">로그 이름 바꾸기</button><button id="lshDelT" class="del">로그 지우기</button>':'<button id="lshNick">내 이름 바꾸기</button><button id="lshLeave" class="del">로그에서 나가기</button>'}</div>`;
   }
   $('lsh').classList.add('on'); haptic('light');
 }
@@ -446,7 +452,7 @@ function build(){
     <div class="lgvBody" id="lgvBody"></div>
     <button class="addFab" id="lgvAdd" aria-label="기록 올리기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
     <div class="selAsk" id="lgPmAsk" hidden><div><p>이 기록</p><div class="rw"><button id="lgPmEdit">고치기</button><button id="lgPmDel" class="del">지우기</button></div><button class="lgPmNo" id="lgPmNo">닫기</button></div></div>
-    <div id="lpv" hidden role="dialog" aria-label="사진 보기"><div class="lpvTop"><span id="lpvN"></span><button id="lpvX" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="lpvTrack" id="lpvT"></div><button class="lpvAr l" id="lpvL" aria-label="이전 사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><button class="lpvAr r" id="lpvR" aria-label="다음 사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button><div class="lpvCap" id="lpvCap"></div></div>
+    <div id="lpv" hidden role="dialog" aria-label="사진 보기"><div class="lpvTop"><span id="lpvN"></span><button id="lpvCov" class="lpvCov" hidden>대표 사진으로</button><button id="lpvX" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="lpvTrack" id="lpvT"></div><button class="lpvAr l" id="lpvL" aria-label="이전 사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><button class="lpvAr r" id="lpvR" aria-label="다음 사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button><div class="lpvCap" id="lpvCap"></div></div>
     <div class="selAsk" id="lgDelAsk" hidden><div><p id="lgDelT"></p><div class="rw"><button id="lgDelNo">취소</button><button id="lgDelYes" class="del">지우기</button></div></div></div>`;
   document.body.appendChild(v);
 
@@ -537,12 +543,13 @@ function wire(){
     const t = LG.cur; if (!t) return; const id = e.target.closest('button') && e.target.closest('button').id;
     const rb = e.target.closest('#lshRole [data-r]'); if (rb){ try{ const sb = await cloud(); const r = await sb.from('trips').update({invite_role:rb.dataset.r}).eq('id', t.id); if (r.error) throw r.error; t.inviteRole = rb.dataset.r; openShare(); haptic('tick'); }catch(err){ toast('바꾸지 못했어요'); } return; }
     const kb = e.target.closest('[data-kick]'); if (kb){ try{ const sb = await cloud(); const r = await sb.from('members').delete().eq('trip', t.id).eq('uid', kb.dataset.kick); if (r.error) throw r.error; t.members = t.members.filter(m => m.uid!==kb.dataset.kick); openShare(); toast('내보냈어요'); }catch(err){ toast('내보내지 못했어요'); } return; }
+    if (id==='lshCov'){ closeShare(); openPvAll(); return; }
     if (id==='lshUp') uploadTrip();
     else if (id==='lshKakao') shareText(inviteText(t));
     else if (id==='lshCopy') copy(inviteText(t));
     else if (id==='lshNew'){ try{ const sb = await cloud(); const r = await sb.rpc('new_invite', {t:t.id}); if (r.error) throw r.error; t.invite = r.data; openShare(); toast('새 초대 코드를 만들었어요'); }catch(err){ toast('바꾸지 못했어요'); } }
     else if (id==='lshRen'){ const v = await ask('로그 이름 바꾸기', [{k:'t', label:'로그 이름', value:t.title, max:30}], '저장'); if (!v || !v.t) return;
-      try{ if (t.where==='local') await lput('trips', {id:t.id, title:v.t, created:t.created}); else { const sb = await cloud(); const r = await sb.from('trips').update({title:v.t}).eq('id', t.id); if (r.error) throw r.error; }
+      try{ if (t.where==='local') await lput('trips', {id:t.id, title:v.t, created:t.created, coverKey:t.pick||''}); else { const sb = await cloud(); const r = await sb.from('trips').update({title:v.t}).eq('id', t.id); if (r.error) throw r.error; }
         t.title = v.t; $('lgvTitle').textContent = v.t; drawTrip(); openShare(); }catch(err){ toast('바꾸지 못했어요'); } }
     else if (id==='lshNick' || e.target.closest('[data-nick]')){ const me = t.members.find(m => m.uid===cloudMe());
       const v = await ask('내 이름 바꾸기', [{k:'n', label:'같이 쓰는 사람에게 보일 이름', value:(me && me.name) || nick(), max:12}], '저장'); if (!v || !v.n) return; localStorage.setItem(NICK, v.n);
@@ -569,25 +576,38 @@ async function doDel(){
 }
 
 /* 사진 크게 보기: 옆으로 넘기기, 두 손가락 확대, 두 번 톡 확대, 아래로 내려 닫기 */
-const PV = {n:0, i:0, s:1, x:0, y:0, img:null};
-function openPv(p, i){
-  const T = $('lpvT'); PV.n = p.urls.length; PV.i = i; pvReset();
-  T.innerHTML = p.urls.map(u => `<div class="lpvS"><img src="${esc(u)}" alt="" draggable="false"></div>`).join('');
+const PV = {n:0, i:0, s:1, x:0, y:0, img:null, items:[]};
+function openPv(p, i){ openPvList(p.urls.map((u, k) => ({u, p, k})), i); }
+function openPvAll(){ const t = LG.cur; if (!t) return; const items = []; let at = 0;
+  LG.posts.forEach(p => p.urls.forEach((u, k) => { if (t.pick && coverKey(t, p, k)===t.pick) at = items.length; items.push({u, p, k}); }));
+  if (!items.length){ toast('아직 올린 사진이 없어요'); return; } openPvList(items, at); }
+function pvCap(){ const it = PV.items[PV.i]; if (!it) return; const p = it.p, t = LG.cur;
   $('lpvCap').textContent = [fmtDay(p.at)+' '+fmtTime(p.at), placeText(p.place)].filter(Boolean).join(' · ');
+  const can = t && t.mine, on = can && t.pick && coverKey(t, p, it.k)===t.pick;
+  $('lpvCov').hidden = !can; $('lpvCov').textContent = on ? '대표 사진' : '대표 사진으로'; $('lpvCov').classList.toggle('on', !!on); }
+function openPvList(items, i){
+  const T = $('lpvT'); PV.items = items; PV.n = items.length; PV.i = i; pvReset();
+  T.innerHTML = items.map(it => `<div class="lpvS"><img src="${esc(it.u)}" alt="" draggable="false"></div>`).join('');
+  pvCap();
   $('lpvL').hidden = $('lpvR').hidden = PV.n < 2;
   const V = $('lpv'); if (V.parentNode !== document.body) document.body.appendChild(V); V.hidden = false; V.style.background = ''; T.style.transform = '';
   requestAnimationFrame(() => { T.style.scrollBehavior = 'auto'; T.scrollLeft = i * T.clientWidth; T.style.scrollBehavior = ''; pvCount(); V.classList.add('on'); });
   haptic('light');
 }
 function closePv(){ const V = $('lpv'); V.classList.remove('on'); setTimeout(() => { V.hidden = true; $('lpvT').innerHTML = ''; }, 200); }
-function pvCount(){ $('lpvN').textContent = PV.n > 1 ? `${PV.i+1} / ${PV.n}` : ''; }
+function pvCount(){ $('lpvN').textContent = PV.n > 1 ? `${PV.i+1} / ${PV.n}` : ''; pvCap(); }
+async function setCover(){ const it = PV.items[PV.i], t = LG.cur; if (!it || !t || !t.mine) return; const key = coverKey(t, it.p, it.k); if (!key) return;
+  try{ if (t.where==='local') await lput('trips', {id:t.id, title:t.title, created:t.created, coverKey:key});
+    else { const sb = await cloud(); const r = await sb.from('trips').update({cover:key}).eq('id', t.id).select('id'); if (r.error || !(r.data||[]).length) throw r.error || new Error('none'); }
+    t.pick = key; pvCap(); const y = $('lgvBody').scrollTop; drawTrip(); $('lgvBody').scrollTop = y; haptic('confirm'); toast('대표 사진으로 정했어요');
+  }catch(e){ console.warn(e); toast('정하지 못했어요. Supabase에 새 설정을 넣어야 해요'); } }
 function pvApply(){ if (PV.img) PV.img.style.transform = PV.s > 1 ? `translate(${PV.x}px,${PV.y}px) scale(${PV.s})` : ''; $('lpvT').classList.toggle('zoom', PV.s > 1); }
 function pvReset(){ if (PV.img) PV.img.style.transform = ''; PV.s = 1; PV.x = PV.y = 0; PV.img = null; const T = $('lpvT'); if (T) T.classList.remove('zoom'); }
 function pvClamp(){ const im = PV.img; if (!im) return; const mx = im.clientWidth*(PV.s-1)/2, my = im.clientHeight*(PV.s-1)/2; PV.x = Math.max(-mx, Math.min(mx, PV.x)); PV.y = Math.max(-my, Math.min(my, PV.y)); }
 function pvGo(d){ const T = $('lpvT'); pvReset(); T.scrollTo({left:(PV.i+d)*T.clientWidth, behavior:'smooth'}); }
 function pvWire(){
   const V = $('lpv'), T = $('lpvT'); let st = null, lastTap = 0;
-  $('lpvX').onclick = closePv; $('lpvL').onclick = () => pvGo(-1); $('lpvR').onclick = () => pvGo(1);
+  $('lpvX').onclick = closePv; $('lpvCov').onclick = setCover; $('lpvL').onclick = () => pvGo(-1); $('lpvR').onclick = () => pvGo(1);
   T.addEventListener('scroll', () => { const i = Math.round(T.scrollLeft / Math.max(1, T.clientWidth)); if (i !== PV.i){ PV.i = Math.max(0, Math.min(PV.n-1, i)); if (PV.s > 1) pvReset(); pvCount(); } }, {passive:true});
   const dist = t => Math.hypot(t[0].clientX-t[1].clientX, t[0].clientY-t[1].clientY);
   T.addEventListener('touchstart', e => {

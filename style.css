@@ -567,3 +567,5 @@ h2.t{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:6px 0 2px}
 .lpvAr.l{left:12px}.lpvAr.r{right:12px}
 @media (hover:hover){.lpvAr{display:grid}.lpvAr[hidden]{display:none}}
 .lwrRes .lwrOwn b{color:var(--acc,#ff9f0a)}
+.lshM .lshMe{min-height:28px;padding:0 10px;border-radius:999px;background:rgba(255,255,255,.1);color:var(--acc);font-size:12px;font-weight:600}
+.lshM .lshMe+small{margin-left:8px}

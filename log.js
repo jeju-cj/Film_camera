@@ -200,7 +200,9 @@ async function loadPosts(){
       sb.from('posts').select('*').eq('trip', t.id), sb.from('comments').select('*').eq('trip', t.id).order('created_at'), sb.from('members').select('uid,name,role').eq('trip', t.id)]);
     if (ms) t.members = ms.sort((a,b) => (a.uid===t.owner?-1:0)-(b.uid===t.owner?-1:0));
     const urls = await signed((ps||[]).flatMap(p => p.photos||[]));
-    let k = 0; LG.posts = (ps||[]).map(p => ({id:p.id, trip:p.trip, author:p.author, authorName:p.author_name, at:new Date(p.taken_at).getTime(), place:{name:p.place||'', area:p.area||'', addr:p.addr||'', lat:p.lat, lng:p.lng}, level:p.loc_level, memo:p.memo||'', filter:p.filter||'',
+    const nm = u => { const m = (ms||[]).find(x => x.uid===u); return m && m.name; };
+    (cs||[]).forEach(c => { c.author_name = nm(c.author) || c.author_name; });
+    let k = 0; LG.posts = (ps||[]).map(p => ({id:p.id, trip:p.trip, author:p.author, authorName:nm(p.author) || p.author_name, at:new Date(p.taken_at).getTime(), place:{name:p.place||'', area:p.area||'', addr:p.addr||'', lat:p.lat, lng:p.lng}, level:p.loc_level, memo:p.memo||'', filter:p.filter||'',
       paths:p.photos||[], urls:(p.photos||[]).map(() => urls[k++]), mine:p.author===cloudMe(), comments:(cs||[]).filter(c => c.post===p.id)})); }
   LG.posts.sort((a,b) => a.at-b.at);
 }
@@ -400,7 +402,7 @@ function openShare(){
       ${HAS_CLOUD?'<button class="lshBig" id="lshUp">함께 쓰기 켜기</button>':''}
       <div class="lshRow"><button id="lshRen">로그 이름 바꾸기</button><button id="lshDelT" class="del">로그 지우기</button></div>`;
   } else {
-    const ms = t.members.map(m => `<div class="lshM"><span class="lgAv" style="background:${colorOf(t,m.uid)}">${esc(initial(m.name))}</span><span>${esc(m.name||'이름 없음')}${m.uid===cloudMe()?' (나)':''}</span><small>${m.uid===t.owner?'만든 사람':m.role==='read'?'보기만':'같이 쓰기'}</small>${t.mine && m.uid!==t.owner?`<button data-kick="${m.uid}" aria-label="${esc(m.name)} 내보내기">내보내기</button>`:''}</div>`).join('');
+    const ms = t.members.map(m => `<div class="lshM"><span class="lgAv" style="background:${colorOf(t,m.uid)}">${esc(initial(m.name))}</span><span>${esc(m.name||'이름 없음')}${m.uid===cloudMe()?' (나)':''}</span>${m.uid===cloudMe()?'<button class="lshMe" data-nick="1">이름 바꾸기</button>':''}<small>${m.uid===t.owner?'만든 사람':m.role==='read'?'보기만':'같이 쓰기'}</small>${t.mine && m.uid!==t.owner?`<button data-kick="${m.uid}" aria-label="${esc(m.name)} 내보내기">내보내기</button>`:''}</div>`).join('');
     b.innerHTML = `<div class="lshL">함께 쓰는 사람</div><div class="lshMs">${ms}</div>
       ${t.mine?`<div class="lshL">초대 링크로 들어온 사람은</div><div class="lgSeg2" id="lshRole"><button data-r="write" aria-pressed="${t.inviteRole!=='read'}">같이 쓰기</button><button data-r="read" aria-pressed="${t.inviteRole==='read'}">보기만</button></div>`:''}
       <div class="lshCode"><small>초대 코드</small><b>${esc(t.invite.toUpperCase())}</b></div>
@@ -539,8 +541,9 @@ function wire(){
     else if (id==='lshRen'){ const v = await ask('로그 이름 바꾸기', [{k:'t', label:'로그 이름', value:t.title, max:30}], '저장'); if (!v || !v.t) return;
       try{ if (t.where==='local') await lput('trips', {id:t.id, title:v.t, created:t.created}); else { const sb = await cloud(); const r = await sb.from('trips').update({title:v.t}).eq('id', t.id); if (r.error) throw r.error; }
         t.title = v.t; $('lgvTitle').textContent = v.t; drawTrip(); openShare(); }catch(err){ toast('바꾸지 못했어요'); } }
-    else if (id==='lshNick'){ const v = await ask('내 이름 바꾸기', [{k:'n', label:'이름', value:nick(), max:12}], '저장'); if (!v || !v.n) return; localStorage.setItem(NICK, v.n);
-      try{ const sb = await cloud(); await sb.from('members').update({name:v.n}).eq('trip', t.id).eq('uid', cloudMe()); await loadPosts(); drawTrip(); openShare(); }catch(err){} }
+    else if (id==='lshNick' || e.target.closest('[data-nick]')){ const me = t.members.find(m => m.uid===cloudMe());
+      const v = await ask('내 이름 바꾸기', [{k:'n', label:'같이 쓰는 사람에게 보일 이름', value:(me && me.name) || nick(), max:12}], '저장'); if (!v || !v.n) return; localStorage.setItem(NICK, v.n);
+      try{ const sb = await cloud(); const r = await sb.from('members').update({name:v.n}).eq('uid', cloudMe()); if (r.error) throw r.error; await loadPosts(); drawTrip(); openShare(); toast('이름을 바꿨어요'); }catch(err){ toast('바꾸지 못했어요'); } }
     else if (id==='lshDelT' || id==='lshLeave'){ const leave = id==='lshLeave';
       $('lgDelT').textContent = leave ? `'${t.title}' 로그에서 나갈까요? 다시 들어오려면 초대 코드가 필요해요.` : `'${t.title}' 로그를 통째로 지울까요?${t.where==='cloud'?' 같이 쓰는 사람의 기록과 사진도 모두 지워져요.':''} 스튜디오 사진은 그대로 남아요.`;
       $('lgDelYes').textContent = leave ? '나가기' : '지우기'; LG.delMode = leave ? 'leave' : 'trip'; closeShare(); $('lgDelAsk').hidden = false; }

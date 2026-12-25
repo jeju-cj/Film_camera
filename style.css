@@ -630,3 +630,16 @@ body:has(.sheet.on) #deck.on:not(.drag){transform:scale(.94) translateY(6px);bor
 /* 사진 누를 때 살짝 눌림 */
 #mg button:active,.lgCard:active,.cg button:active,.lgPh1:active,.lgPhs img:active{transform:scale(.97)}
 @media (prefers-reduced-motion: reduce){#deck,#lgv,#lwr,.sheet>div,.scr::before{transition:none!important}}
+/* 2.29 시작 화면: 어둠 속 카메라 */
+#splash{background:#0b0a09}
+#splash .spGlow{position:absolute;left:50%;top:44%;width:150vw;max-width:760px;aspect-ratio:1.15;transform:translate(-50%,-50%);background:radial-gradient(closest-side,rgba(120,62,30,.55),rgba(11,10,9,0));animation:spG 2s ease-out backwards;transition:opacity 1.2s}
+#splash.out .spGlow{opacity:0}
+#splash div{position:relative;margin-top:-4vh}
+#splash img{width:min(56vw,250px);filter:drop-shadow(0 26px 30px rgba(0,0,0,.75));animation:spIn2 1.6s cubic-bezier(.22,.61,.36,1) backwards}
+#splash.out img{filter:drop-shadow(0 26px 30px rgba(0,0,0,0)) blur(8px)}
+#splash img.spRef{margin-top:6px;transform:scaleY(-1);opacity:.12;filter:none;-webkit-mask-image:linear-gradient(to top,#000 0,transparent 45%);mask-image:linear-gradient(to top,#000 0,transparent 45%);animation:spG 2s ease-out .4s backwards}
+#splash.out img.spRef{transform:scaleY(-1);opacity:0;filter:none}
+#splash small{display:block;margin-top:-9vh;font-size:11px;letter-spacing:.5em;padding-left:.5em;color:#d9814f;animation:spT 1.2s cubic-bezier(.22,.61,.36,1) .5s backwards}
+#splash b{margin-top:12px;font:600 26px/1.2 var(--serif);letter-spacing:.02em;color:#f2ebe1;animation:spT 1.2s cubic-bezier(.22,.61,.36,1) .7s backwards}
+@keyframes spG{from{opacity:0}}
+@keyframes spIn2{from{opacity:0;transform:translateY(18px) scale(.97);filter:drop-shadow(0 26px 30px rgba(0,0,0,0)) blur(6px)}}

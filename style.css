@@ -643,3 +643,9 @@ body:has(.sheet.on) #deck.on:not(.drag){transform:scale(.94) translateY(6px);bor
 #splash b{margin-top:12px;font:600 26px/1.2 var(--serif);letter-spacing:.02em;color:#f2ebe1;animation:spT 1.2s cubic-bezier(.22,.61,.36,1) .7s backwards}
 @keyframes spG{from{opacity:0}}
 @keyframes spIn2{from{opacity:0;transform:translateY(18px) scale(.97);filter:drop-shadow(0 26px 30px rgba(0,0,0,0)) blur(6px)}}
+.cred{margin:18px 0 0;font-size:12px;color:var(--faint)}
+.cred summary{cursor:pointer;min-height:36px;display:flex;align-items:center;color:var(--mute);list-style:none}
+.cred summary::-webkit-details-marker{display:none}
+.cred summary::after{content:"›";margin-left:6px;transition:transform .2s}
+.cred[open] summary::after{transform:rotate(90deg)}
+.cred p{margin:4px 0 0;line-height:1.6;user-select:text;-webkit-user-select:text}

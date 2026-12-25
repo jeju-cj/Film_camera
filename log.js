@@ -452,6 +452,7 @@ function build(){
     <div class="lgvBody" id="lgvBody"></div>
     <button class="addFab" id="lgvAdd" aria-label="기록 올리기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
     <div class="selAsk" id="lgPmAsk" hidden><div><p>이 기록</p><div class="rw"><button id="lgPmEdit">고치기</button><button id="lgPmDel" class="del">지우기</button></div><button class="lgPmNo" id="lgPmNo">닫기</button></div></div>
+    <div class="selAsk" id="lgCvAsk" hidden><div><p>이 사진</p><div class="rw"><button id="lgCvYes">대표 사진으로 바꾸기</button></div><button class="lgPmNo" id="lgCvNo">닫기</button></div></div>
     <div id="lpv" hidden role="dialog" aria-label="사진 보기"><div class="lpvTop"><span id="lpvN"></span><button id="lpvCov" class="lpvCov" hidden>대표 사진으로</button><button id="lpvX" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="lpvTrack" id="lpvT"></div><button class="lpvAr l" id="lpvL" aria-label="이전 사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><button class="lpvAr r" id="lpvR" aria-label="다음 사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button><div class="lpvCap" id="lpvCap"></div></div>
     <div class="selAsk" id="lgDelAsk" hidden><div><p id="lgDelT"></p><div class="rw"><button id="lgDelNo">취소</button><button id="lgDelYes" class="del">지우기</button></div></div></div>`;
   document.body.appendChild(v);
@@ -492,8 +493,20 @@ function wire(){
   $('lgList').onclick = e => { const b = e.target.closest('[data-id]'); if (b) openTrip(b.dataset.id); };
   $('lgNew').onclick = newTrip; $('lgJoin').onclick = () => joinTrip('');
   $('lgvBack').onclick = closeTrip; $('lgvShare').onclick = openShare; $('lgvAdd').onclick = () => openWrite(LG.cur && LG.cur.id);
+  /* 사진 꾹 누르기: 대표 사진으로 바꾸기 */
+  let lpT = 0, lpAt = null, lpFired = 0;
+  const lpCancel = () => { clearTimeout(lpT); lpT = 0; };
+  $('lgvBody').addEventListener('pointerdown', e => { const im = e.target.closest('[data-pv]'); if (!im || !LG.cur || !LG.cur.mine) return;
+    lpAt = {x:e.clientX, y:e.clientY}; lpCancel();
+    lpT = setTimeout(() => { lpT = 0; const p = LG.posts.find(x => x.id===im.dataset.pv); if (!p) return; lpFired = Date.now();
+      LG.cvItem = {u:p.urls[+im.dataset.i||0], p, k:+im.dataset.i||0}; $('lgCvAsk').hidden = false; haptic('medium'); }, 480); });
+  $('lgvBody').addEventListener('pointermove', e => { if (lpT && lpAt && Math.hypot(e.clientX-lpAt.x, e.clientY-lpAt.y) > 10) lpCancel(); });
+  ['pointerup','pointercancel','pointerleave'].forEach(ev => $('lgvBody').addEventListener(ev, lpCancel));
+  $('lgvBody').addEventListener('contextmenu', e => { if (e.target.closest('[data-pv]')) e.preventDefault(); });
+  $('lgCvNo').onclick = () => { $('lgCvAsk').hidden = true; };
+  $('lgCvYes').onclick = () => { $('lgCvAsk').hidden = true; setCover(LG.cvItem); };
   $('lgvBody').addEventListener('click', e => {
-    const pv = e.target.closest('[data-pv]'); if (pv){ const p = LG.posts.find(x => x.id===pv.dataset.pv); if (p) openPv(p, +pv.dataset.i||0); return; }
+    const pv = e.target.closest('[data-pv]'); if (pv){ if (Date.now() - lpFired < 700) return; const p = LG.posts.find(x => x.id===pv.dataset.pv); if (p) openPv(p, +pv.dataset.i||0); return; }
     const gm = e.target.closest('[data-gm]'); if (gm){ const p = LG.posts.find(x => x.id===gm.dataset.gm); if (p) openExt(gopen(p.place)); return; }
     const ct = e.target.closest('[data-cmt]'); if (ct){ const l = ct.nextElementSibling; l.hidden = !l.hidden; if (!l.hidden) l.querySelector('input').focus(); return; }
     const d0 = e.target.closest('[data-del]'); if (d0){ const pp = LG.posts.find(x => x.id===d0.dataset.del); LG.delId = d0.dataset.del; if (pp && pp.mine){ $('lgPmAsk').hidden = false; haptic('light'); return; } }
@@ -596,7 +609,7 @@ function openPvList(items, i){
 }
 function closePv(){ const V = $('lpv'); V.classList.remove('on'); setTimeout(() => { V.hidden = true; $('lpvT').innerHTML = ''; }, 200); }
 function pvCount(){ $('lpvN').textContent = PV.n > 1 ? `${PV.i+1} / ${PV.n}` : ''; pvCap(); }
-async function setCover(){ const it = PV.items[PV.i], t = LG.cur; if (!it || !t || !t.mine) return; const key = coverKey(t, it.p, it.k); if (!key) return;
+async function setCover(it0){ const it = it0 || PV.items[PV.i], t = LG.cur; if (!it || !t || !t.mine) return; const key = coverKey(t, it.p, it.k); if (!key) return;
   try{ if (t.where==='local') await lput('trips', {id:t.id, title:t.title, created:t.created, coverKey:key});
     else { const sb = await cloud(); const r = await sb.from('trips').update({cover:key}).eq('id', t.id).select('id'); if (r.error || !(r.data||[]).length) throw r.error || new Error('none'); }
     t.pick = key; pvCap(); const y = $('lgvBody').scrollTop; drawTrip(); $('lgvBody').scrollTop = y; haptic('confirm'); toast('대표 사진으로 정했어요');
@@ -607,7 +620,7 @@ function pvClamp(){ const im = PV.img; if (!im) return; const mx = im.clientWidt
 function pvGo(d){ const T = $('lpvT'); pvReset(); T.scrollTo({left:(PV.i+d)*T.clientWidth, behavior:'smooth'}); }
 function pvWire(){
   const V = $('lpv'), T = $('lpvT'); let st = null, lastTap = 0;
-  $('lpvX').onclick = closePv; $('lpvCov').onclick = setCover; $('lpvL').onclick = () => pvGo(-1); $('lpvR').onclick = () => pvGo(1);
+  $('lpvX').onclick = closePv; $('lpvCov').onclick = () => setCover(); $('lpvL').onclick = () => pvGo(-1); $('lpvR').onclick = () => pvGo(1);
   T.addEventListener('scroll', () => { const i = Math.round(T.scrollLeft / Math.max(1, T.clientWidth)); if (i !== PV.i){ PV.i = Math.max(0, Math.min(PV.n-1, i)); if (PV.s > 1) pvReset(); pvCount(); } }, {passive:true});
   const dist = t => Math.hypot(t[0].clientX-t[1].clientX, t[0].clientY-t[1].clientY);
   T.addEventListener('touchstart', e => {
@@ -644,6 +657,7 @@ window.__appBack = () => {
   if (!$('lgAsk').hidden){ $('lgAskNo').onclick(); return true; }
   if (!$('lgDelAsk').hidden){ $('lgDelAsk').hidden = true; return true; }
   if (!$('lgPmAsk').hidden){ $('lgPmAsk').hidden = true; return true; }
+  if (!$('lgCvAsk').hidden){ $('lgCvAsk').hidden = true; return true; }
   if (!$('lpv').hidden){ closePv(); return true; }
   if ($('lmp') && !$('lmp').hidden){ $('lmp').hidden = true; return true; }
   if ($('ltp').classList.contains('on')){ $('ltp').classList.remove('on'); return true; }

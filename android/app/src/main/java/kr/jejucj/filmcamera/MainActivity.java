@@ -13,6 +13,9 @@ import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.HapticFeedbackConstants;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -31,7 +34,9 @@ public class MainActivity extends Activity {
     static final String ALBUM = "from제주";
     private static final String APP_URL = "https://jeju-cj.github.io/Film_camera/";
     private static final String APP_ORIGIN = "https://jeju-cj.github.io";
-    private static final int PICK = 41, CAM = 42;
+    private static final int PICK = 41, CAM = 42, LOC = 43;
+    private GeolocationPermissions.Callback geoCb;
+    private String geoOrigin;
     private WebView web;
     private ValueCallback<Uri[]> pending;
     private PermissionRequest camReq;
@@ -48,6 +53,7 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setGeolocationEnabled(true);
         try { shutterSnd = new MediaActionSound(); shutterSnd.load(MediaActionSound.SHUTTER_CLICK); } catch (Exception e) { shutterSnd = null; }
         web.addJavascriptInterface(new Bridge(), "JejuFilm");
         web.setWebViewClient(new WebViewClient() {
@@ -75,6 +81,20 @@ public class MainActivity extends Activity {
                         requestPermissions(new String[]{ Manifest.permission.CAMERA }, CAM);
                     }
                 });
+            }
+
+            // 마이로그: 지금 위치 (우리 웹 주소에서만)
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
+                boolean ours = origin != null && origin.startsWith(APP_ORIGIN);
+                if (!ours) { cb.invoke(origin, false, false); return; }
+                if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                        || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                    cb.invoke(origin, true, false); return;
+                }
+                if (geoCb != null) geoCb.invoke(geoOrigin, false, false);
+                geoCb = cb; geoOrigin = origin;
+                requestPermissions(new String[]{ Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, LOC);
             }
 
             @Override
@@ -110,6 +130,12 @@ public class MainActivity extends Activity {
             if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) camReq.grant(new String[]{ PermissionRequest.RESOURCE_VIDEO_CAPTURE });
             else camReq.deny();
             camReq = null;
+        }
+        if (code == LOC && geoCb != null) {
+            boolean ok = false;
+            for (int r : res) if (r == PackageManager.PERMISSION_GRANTED) ok = true;
+            geoCb.invoke(geoOrigin, ok, false);
+            geoCb = null; geoOrigin = null;
         }
         super.onRequestPermissionsResult(code, perms, res);
     }
@@ -149,6 +175,32 @@ public class MainActivity extends Activity {
         public boolean shutter() {
             try { if (shutterSnd == null) { shutterSnd = new MediaActionSound(); shutterSnd.load(MediaActionSound.SHUTTER_CLICK); }
                 shutterSnd.play(MediaActionSound.SHUTTER_CLICK); return true; } catch (Exception e) { return false; }
+        }
+
+        // 마이로그 초대 글을 카톡 등으로 보내기
+        @JavascriptInterface
+        public void share(String text) {
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType("text/plain");
+                i.putExtra(Intent.EXTRA_TEXT, text);
+                try { startActivity(Intent.createChooser(i, "보낼 앱")); } catch (Exception e) { }
+            });
+        }
+
+        @JavascriptInterface
+        public void copy(String text) {
+            runOnUiThread(() -> {
+                ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("그해, 제주", text));
+            });
+        }
+
+        // 구글 지도 앱처럼 앱 밖 주소 열기 (https 주소만)
+        @JavascriptInterface
+        public void openUrl(String url) {
+            if (url == null || !url.startsWith("https://")) return;
+            runOnUiThread(() -> { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception e) { } });
         }
 
         @JavascriptInterface

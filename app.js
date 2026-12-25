@@ -1,9 +1,9 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.23.0';
+const VERSION = '2.24.0';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
-const S = {capPos:null,capFont:'pen',capColor:'auto',capShadow:'soft',cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,auto:true,flash:false,exp:0,zoom:1,
+const S = {capPos:null,capFont:'pen',capColor:'auto',capShadow:'soft',cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,geo:false,auto:true,flash:false,exp:0,zoom:1,
   mode:'photo',timer:0,mix:.7,mixSet:false,grainK:1,year:'now',facing:'environment',live:false,img:null,left:36,shots:[],busy:false,
   deck:false,tab:'cams',pScene:'day',pImg:null,hold:false,rec:null};
 const C = () => CAMS[S.cam];
@@ -20,7 +20,7 @@ document.addEventListener('pointerdown', e => { const b = e.target.closest('butt
 
 /* 설정 기억 */
 const PREF = 'filmcam-pref';
-function savePref(){ try{ localStorage.setItem(PREF, JSON.stringify({cam:C().id,cap:$('capText').value,capFont:S.capFont,capColor:S.capColor,capShadow:S.capShadow,mixV:2,mixSet:S.mixSet,brk:S.brk,auto:S.auto,snd:S.snd,mix:S.mix,grainK:S.grainK,year:S.year})) }catch(e){} }
+function savePref(){ try{ localStorage.setItem(PREF, JSON.stringify({cam:C().id,cap:$('capText').value,capFont:S.capFont,capColor:S.capColor,capShadow:S.capShadow,mixV:2,mixSet:S.mixSet,brk:S.brk,auto:S.auto,snd:S.snd,geo:S.geo,mix:S.mix,grainK:S.grainK,year:S.year})) }catch(e){} }
 function loadPref(){ try{ return JSON.parse(localStorage.getItem(PREF)||'{}') }catch(e){ return {} } }
 
 /* 스튜디오: 폰 안(IndexedDB)에 보관. 사진은 필터 입힌 결과와 원본(src), 찍을 때 설정(cfg)을 함께 둬서 나중에 필터를 바꿔도 겹치지 않아요 */
@@ -93,7 +93,7 @@ function fit(){
 function syncShoot(){
   const set = (id,v) => $(id).setAttribute('aria-pressed', v);
   set('tDate',S.date); set('tCap',S.cap); $('tDate').querySelector('b').textContent = S.date?'ON':'OFF'; $('tCap').querySelector('b').textContent = S.cap?'ON':'OFF';
-  set('bFlash',S.flash); set('oLeak',S.leak); set('oBorder',S.border); set('oBrk',S.brk); set('oAuto',S.auto); set('oLcd',S.lcd); set('oSnd',S.snd); set('bTimer',!!S.timer);
+  set('bFlash',S.flash); set('oLeak',S.leak); set('oBorder',S.border); set('oBrk',S.brk); set('oAuto',S.auto); set('oLcd',S.lcd); set('oSnd',S.snd); set('oGeo',S.geo); set('bTimer',!!S.timer);
   $('oLcd').closest('.row').hidden = !C().lcd;
   const eb = $('expb'); eb.hidden = !S.exp; eb.textContent = (S.exp>0?'+':'')+S.exp;
   const tb = $('timb'); tb.hidden = !S.timer; tb.textContent = S.timer;
@@ -120,6 +120,7 @@ function swapCam(i){
 /* 카메라 켜기 */
 const vid = $('vid'); let stream = null;
 async function startCam(){
+  if (S.geo) geoFix();
   try{
     if (!navigator.mediaDevices?.getUserMedia) throw 0;
     stream?.getTracks().forEach(t => t.stop());
@@ -212,7 +213,11 @@ const capCol = (id, onPaper) => { const o = CCOL.find(x => x.id===id); return o 
 function capShd(id, col, w){ if (id==='none') return null; const dk = /^#(2a|00|1)/.test(col), base = dk ? '255,255,255' : '0,0,0';
   return id==='strong' ? {c:`rgba(${base},.95)`, b:w*.024, o:w*.004} : {c:`rgba(${base},${dk?.55:.8})`, b:w*.01, o:0}; }
 const fntCss = (f, px) => `${f.w||400} ${Math.round(px*f.k)}px "${f.fam}"`;
-function snapCfg(zoom){ const o = {cam:C().id,zoom,capText:$('capText').value,when:Date.now()}; CFG_KEYS.forEach(k => o[k] = S[k]); o.mix = effMix(); return o; }
+function snapCfg(zoom){ const o = {cam:C().id,zoom,capText:$('capText').value,when:Date.now()}; CFG_KEYS.forEach(k => o[k] = S[k]); o.mix = effMix(); if (S.geo && GEO.fix && Date.now()-GEO.fix.t < 10*60*1000) o.geo = {lat:GEO.fix.lat, lng:GEO.fix.lng}; if (S.geo) geoFix(); return o; }
+/* 찍을 때 위치 남기기(설정에서 켤 때만): 마이로그에서 장소를 자동으로 채워요 */
+const GEO = {fix:null, busy:false};
+function geoFix(cb){ if (!navigator.geolocation || GEO.busy) return; GEO.busy = true;
+  navigator.geolocation.getCurrentPosition(p => { GEO.busy = false; GEO.fix = {lat:p.coords.latitude, lng:p.coords.longitude, t:Date.now()}; cb && cb(true); }, () => { GEO.busy = false; cb && cb(false); }, {enableHighAccuracy:true, timeout:20000, maximumAge:120000}); }
 let cfgLock = Promise.resolve();
 function withCfg(cfg, fn){ const run = cfgLock.then(() => withCfg1(cfg, fn)); cfgLock = run.catch(() => {}); return run; }
 async function withCfg1(cfg, fn){
@@ -364,7 +369,7 @@ function closeDeck(){
 function setTab(t){
   S.tab = t; document.querySelectorAll('#deck .scr').forEach(e => e.classList.toggle('on', e.id===t));
   document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.s===t?'page':'false'));
-  if (SEL.on && t!=='my') selEnd(); if (t==='cams') renderCams(true); if (t==='my') renderMy(); if (t==='drop') renderDrop();
+  if (SEL.on && t!=='my') selEnd(); if (t==='cams') renderCams(true); if (t==='my') renderMy(); if (t==='drop') renderDrop(); if (t==='log' && window.LOG) window.LOG.render();
 }
 (() => { const g = $('grab'), d = $('deck'); let y0 = null, dy = 0;
   g.addEventListener('pointerdown', e => { y0 = e.clientY; dy = 0; d.classList.add('drag'); g.setPointerCapture(e.pointerId); });
@@ -736,7 +741,7 @@ $('bTimer').onclick = () => { const L = [0,3,10]; S.timer = L[(L.indexOf(S.timer
 $('bFlip').onclick = () => { if (S.live){ S.facing = S.facing==='user'?'environment':'user'; const vf = $('vf'); vf.classList.add('sleep'); startCam().then(() => setTimeout(() => vf.classList.remove('sleep'), 150)); } else toast('카메라가 켜져야 바꿀 수 있어요'); };
 $('bMore').onclick = () => $('more').classList.add('on');
 const sw = (id, k, cb) => { $(id).onclick = () => { S[k] = !S[k]; haptic('tick'); savePref(); syncShoot(); cb && cb(); }; };
-sw('oLeak','leak'); sw('oBorder','border'); sw('oBrk','brk'); sw('oAuto','auto'); sw('oLcd','lcd'); sw('oSnd','snd');
+sw('oLeak','leak'); sw('oBorder','border'); sw('oBrk','brk'); sw('oAuto','auto'); sw('oLcd','lcd'); sw('oSnd','snd'); sw('oGeo','geo', () => { if (S.geo) geoFix(ok => { if (!ok){ toast('위치 권한을 허용해야 위치가 남아요'); } }); });
 $('rMix').addEventListener('input', e => { S.mix = e.target.value/100; S.mixSet = true; savePref(); });
 $('rGrain').addEventListener('input', e => { S.grainK = e.target.value/100; savePref(); });
 $('yearSeg').addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (!b) return; S.year = b.dataset.y; savePref(); syncShoot(); });
@@ -831,8 +836,9 @@ $('fxFab').onclick = () => { const ids = S.shots.filter(s => SEL.ids.has(s.id) &
 function loadImg(f){ return new Promise((ok, no) => { const im = new Image(), u = URL.createObjectURL(f); im.onload = () => { URL.revokeObjectURL(u); ok(im); }; im.onerror = () => { URL.revokeObjectURL(u); no(); }; im.src = u; }); }
 async function importPhoto(f){
   const im = await loadImg(f), w = im.naturalWidth, h = im.naturalHeight, sb = await srcBlob(im, w, h); if (!sb.blob) throw 0;
-  const when = f.lastModified || Date.now();
-  const cfg = {cam:'raw', a:'src', zoom:1, capText:'', when, date:false, cap:false, leak:false, border:false, lcd:false, exp:0, mix:1, grainK:1, year:'now', flash:false};
+  const ex = window.LOG_EXIF ? await window.LOG_EXIF(f) : {};
+  const when = ex.when || f.lastModified || Date.now();
+  const cfg = {cam:'raw', a:'src', zoom:1, capText:'', when, ...(ex.geo ? {geo:ex.geo} : {}), date:false, cap:false, leak:false, border:false, lcd:false, exp:0, mix:1, grainK:1, year:'now', flash:false};
   const id = Date.now()+'-'+Math.random().toString(36).slice(2,6);
   const it = {id, kind:'img', blob:sb.blob, src:sb.blob, cfg, url:URL.createObjectURL(sb.blob), name:`film_raw_${id.split('-')[0]}.jpg`, t:Date.now()};
   S.shots.unshift(it); dbPut(it); return it;
@@ -846,6 +852,9 @@ $('addFile').onchange = async e => {
   if (n===1) openView(0);
   else toast(`${n}장을 가져왔어요. 사진을 눌러 편집해 보세요.`);
 };
+$('gvLog').onclick = () => { const s = S.shots[gi]; if (!s || s.kind!=='img'){ toast('사진만 마이로그에 올릴 수 있어요'); return; }
+  if (ED.on && ED.dirty){ toast('바꾼 필터는 저장 버튼으로 먼저 저장해 주세요'); return; }
+  if (window.LOG) window.LOG.openWrite(s.id); };
 $('selAll').onclick = () => { if (SEL.ids.size===S.shots.length) SEL.ids.clear(); else S.shots.forEach(s => SEL.ids.add(s.id)); selSync(); };
 $('selDel').onclick = () => { if (!SEL.ids.size) return; $('selAskT').textContent = `사진 ${SEL.ids.size}장을 스튜디오에서 지울까요?`; $('selAsk').hidden = false; haptic('light'); };
 $('selNo').onclick = () => { $('selAsk').hidden = true; };
@@ -872,7 +881,7 @@ window.__appBack = () => {
   const tS = Date.now();
   const pf = loadPref(); const ci = CAMS.findIndex(c => c.id===pf.cam);
   if (typeof pf.cap==='string') $('capText').value = pf.cap; if (FONTS.some(f => f.id===pf.capFont)) S.capFont = pf.capFont; if (CCOL.some(f => f.id===pf.capColor)) S.capColor = pf.capColor; if (CSHD.some(f => f.id===pf.capShadow)) S.capShadow = pf.capShadow; loadShutter(); fntRows();
-  ['brk','auto','snd'].forEach(k => { if (typeof pf[k]==='boolean') S[k] = pf[k]; });
+  ['brk','auto','snd','geo'].forEach(k => { if (typeof pf[k]==='boolean') S[k] = pf[k]; });
   if (pf.mixV===2){ if (typeof pf.mix==='number') S.mix = pf.mix; S.mixSet = !!pf.mixSet; } /* 예전 저장값(100%)은 한 번만 새 기본 70%로 */ if (typeof pf.grainK==='number') S.grainK = pf.grainK; if (['now','2003','1999'].includes(pf.year)) S.year = pf.year;
   pickCam(ci>=0?ci:0);
   $('curcam').innerHTML = camIco(C());
@@ -893,4 +902,6 @@ async function checkUpdate(){
     if (j.v && j.v !== VERSION && sessionStorage.getItem('upd') !== j.v){ sessionStorage.setItem('upd', j.v); location.reload(); } } catch(e) {}
 }
 checkUpdate(); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+/* 마이로그(log.js)에서 쓰는 것들 */
+window.APPX = {$, S, APP, toast, haptic, prog, camName, shotCam, openDeck, setTab};
 }

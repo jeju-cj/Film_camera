@@ -1,0 +1,155 @@
+-- 그해, 제주 · 마이로그 함께 쓰기용 클라우드 준비
+-- Supabase 프로젝트의 SQL Editor에 이 파일 전체를 붙여 넣고 Run 을 한 번 누르면 돼요. 여러 번 눌러도 괜찮아요.
+-- 만드는 것: 로그(trips) · 함께 쓰는 사람(members) · 기록(posts) · 댓글(comments) 표, 사진 보관함(log), 접근 규칙.
+-- 규칙: 초대 코드로 들어온 사람만 그 로그의 글·사진·위치를 볼 수 있어요.
+
+-- ── 표 ──
+create table if not exists public.trips (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (char_length(title) between 1 and 60),
+  owner uuid not null default auth.uid() references auth.users on delete cascade,
+  invite text not null unique default lower(encode(extensions.gen_random_bytes(5), 'hex')),
+  invite_role text not null default 'write' check (invite_role in ('write','read')),
+  created_at timestamptz not null default now()
+);
+create table if not exists public.members (
+  trip uuid not null references public.trips on delete cascade,
+  uid uuid not null references auth.users on delete cascade,
+  name text not null default '친구' check (char_length(name) <= 20),
+  role text not null default 'write' check (role in ('owner','write','read')),
+  joined_at timestamptz not null default now(),
+  primary key (trip, uid)
+);
+create table if not exists public.posts (
+  id uuid primary key default gen_random_uuid(),
+  trip uuid not null references public.trips on delete cascade,
+  author uuid not null default auth.uid() references auth.users on delete cascade,
+  author_name text check (char_length(author_name) <= 20),
+  taken_at timestamptz not null default now(),
+  place text, area text, addr text,
+  lat double precision, lng double precision,
+  loc_level text not null default 'area' check (loc_level in ('exact','area','hide')),
+  memo text check (char_length(memo) <= 2000),
+  filter text,
+  photos text[] not null default '{}' check (cardinality(photos) <= 10),
+  created_at timestamptz not null default now()
+);
+create table if not exists public.comments (
+  id uuid primary key default gen_random_uuid(),
+  post uuid not null references public.posts on delete cascade,
+  trip uuid not null references public.trips on delete cascade,
+  author uuid not null default auth.uid() references auth.users on delete cascade,
+  author_name text check (char_length(author_name) <= 20),
+  body text not null check (char_length(body) between 1 and 300),
+  created_at timestamptz not null default now()
+);
+create index if not exists posts_trip on public.posts (trip);
+create index if not exists comments_trip on public.comments (trip);
+create index if not exists members_uid on public.members (uid);
+
+-- ── 확인용 함수 ──
+create or replace function public.is_member(t uuid) returns boolean
+  language sql security definer stable set search_path = public as
+  $$ select exists (select 1 from members where trip = t and uid = auth.uid()) $$;
+create or replace function public.can_write(t uuid) returns boolean
+  language sql security definer stable set search_path = public as
+  $$ select exists (select 1 from members where trip = t and uid = auth.uid() and role in ('owner','write')) $$;
+create or replace function public.is_owner(t uuid) returns boolean
+  language sql security definer stable set search_path = public as
+  $$ select exists (select 1 from trips where id = t and owner = auth.uid()) $$;
+
+-- ── 앱이 부르는 기능 ──
+create or replace function public.create_trip(t text, nick text) returns uuid
+  language plpgsql security definer set search_path = public as $$
+declare nid uuid;
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  insert into trips (title, owner) values (left(trim(t), 60), auth.uid()) returning id into nid;
+  insert into members (trip, uid, name, role) values (nid, auth.uid(), left(coalesce(nullif(trim(nick), ''), '나'), 20), 'owner');
+  return nid;
+end $$;
+create or replace function public.join_trip(code text, nick text) returns uuid
+  language plpgsql security definer set search_path = public as $$
+declare tr trips;
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  select * into tr from trips where invite = lower(trim(code));
+  if not found then return null; end if;
+  insert into members (trip, uid, name, role)
+    values (tr.id, auth.uid(), left(coalesce(nullif(trim(nick), ''), '친구'), 20), tr.invite_role)
+    on conflict (trip, uid) do update set name = excluded.name;
+  return tr.id;
+end $$;
+create or replace function public.new_invite(t uuid) returns text
+  language plpgsql security definer set search_path = public as $$
+declare v text;
+begin
+  if not is_owner(t) then raise exception 'not owner'; end if;
+  update trips set invite = lower(encode(extensions.gen_random_bytes(5), 'hex')) where id = t returning invite into v;
+  return v;
+end $$;
+revoke all on function public.create_trip(text, text), public.join_trip(text, text), public.new_invite(uuid) from public, anon;
+grant execute on function public.create_trip(text, text), public.join_trip(text, text), public.new_invite(uuid) to authenticated;
+
+-- ── 접근 규칙 ──
+alter table public.trips enable row level security;
+alter table public.members enable row level security;
+alter table public.posts enable row level security;
+alter table public.comments enable row level security;
+
+revoke all on public.trips, public.members, public.posts, public.comments from anon;
+revoke insert, update on public.trips from authenticated;
+grant update (title, invite_role) on public.trips to authenticated;
+revoke insert, update on public.members from authenticated;
+grant update (name) on public.members to authenticated;
+revoke update on public.posts, public.comments from authenticated;
+
+drop policy if exists "trips read" on public.trips;
+drop policy if exists "trips edit" on public.trips;
+drop policy if exists "trips delete" on public.trips;
+create policy "trips read" on public.trips for select to authenticated using (public.is_member(id));
+create policy "trips edit" on public.trips for update to authenticated using (owner = auth.uid()) with check (owner = auth.uid());
+create policy "trips delete" on public.trips for delete to authenticated using (owner = auth.uid());
+
+drop policy if exists "members read" on public.members;
+drop policy if exists "members rename" on public.members;
+drop policy if exists "members leave" on public.members;
+create policy "members read" on public.members for select to authenticated using (public.is_member(trip));
+create policy "members rename" on public.members for update to authenticated using (uid = auth.uid()) with check (uid = auth.uid());
+create policy "members leave" on public.members for delete to authenticated
+  using ((uid = auth.uid() and role <> 'owner') or (public.is_owner(trip) and uid <> auth.uid()));
+
+drop policy if exists "posts read" on public.posts;
+drop policy if exists "posts write" on public.posts;
+drop policy if exists "posts delete" on public.posts;
+create policy "posts read" on public.posts for select to authenticated using (public.is_member(trip));
+create policy "posts write" on public.posts for insert to authenticated with check (author = auth.uid() and public.can_write(trip));
+create policy "posts delete" on public.posts for delete to authenticated using (author = auth.uid() or public.is_owner(trip));
+
+drop policy if exists "comments read" on public.comments;
+drop policy if exists "comments write" on public.comments;
+drop policy if exists "comments delete" on public.comments;
+create policy "comments read" on public.comments for select to authenticated using (public.is_member(trip));
+create policy "comments write" on public.comments for insert to authenticated
+  with check (author = auth.uid() and public.is_member(trip) and exists (select 1 from public.posts p where p.id = post and p.trip = comments.trip));
+create policy "comments delete" on public.comments for delete to authenticated using (author = auth.uid() or public.is_owner(trip));
+
+-- ── 사진 보관함 (비공개) ──
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('log', 'log', false, 5242880, array['image/jpeg'])
+  on conflict (id) do update set public = false, file_size_limit = 5242880, allowed_mime_types = array['image/jpeg'];
+drop policy if exists "log photos read" on storage.objects;
+drop policy if exists "log photos add" on storage.objects;
+drop policy if exists "log photos delete" on storage.objects;
+create policy "log photos read" on storage.objects for select to authenticated
+  using (bucket_id = 'log' and public.is_member(((storage.foldername(name))[1])::uuid));
+create policy "log photos add" on storage.objects for insert to authenticated
+  with check (bucket_id = 'log' and public.can_write(((storage.foldername(name))[1])::uuid));
+create policy "log photos delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'log' and (owner_id = auth.uid()::text or public.is_owner(((storage.foldername(name))[1])::uuid)));
+
+-- ── 같이 쓰는 사람이 올리면 바로 보이게 ──
+do $$ begin
+  begin alter publication supabase_realtime add table public.posts; exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.comments; exception when duplicate_object then null; end;
+end $$;

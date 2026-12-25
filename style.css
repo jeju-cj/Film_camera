@@ -649,3 +649,44 @@ body:has(.sheet.on) #deck.on:not(.drag){transform:scale(.94) translateY(6px);bor
 .cred summary::after{content:"›";margin-left:6px;transition:transform .2s}
 .cred[open] summary::after{transform:rotate(90deg)}
 .cred p{margin:4px 0 0;line-height:1.6;user-select:text;-webkit-user-select:text}
+
+/* ── 2.29.3 버튼은 전부 B 스타일: 흰 알약(채움/테두리), 흰 동그라미, 큰 버튼은 짙은 회색 ── */
+:root{--btn:#fff;--btn2:#3a3a3a}
+/* 채운 흰 알약 (주요 버튼) */
+.go,.lshBig,.lgAsk .rw button:last-child,.lmpTop #lmpOk,.lgBar button.go,.lpvTop .lpvCov.on,#edStr button,#edTxt .rw button:last-child,.selAsk .rw button:last-child,.selAct button,.selAct button.down{background:#fff;color:#000;border-radius:999px;box-shadow:none;font-weight:600}
+.selAsk .rw button:last-child,.selAct button:not(.down){color:#e5372c}
+.selAct button:disabled,.go:disabled,.lshBig:disabled{background:#3a3a3a;color:rgba(255,255,255,.45)}
+.selAct button{box-shadow:0 6px 20px rgba(0,0,0,.5)}
+/* 테두리 흰 알약 (보조 버튼·칩) — 고르면 흰색으로 채움 */
+.selTools button,.vtog button,.srcs button,.srcs label,.hero .ab button,.hero .ab label,.edOpt button,.fnts button,.lgSeg button,.lgSeg2 button,.lgCmL form button,.lwrPl button,.lwrQ button,.lshRow button,.selAsk .rw button,.lgAsk .rw button,.lmpTop button,.info button,.lgJoin,#bkBtn,.seg button,#edTxt .rw button{background:transparent;color:#fff;box-shadow:inset 0 0 0 1.5px #fff;border-radius:999px;font-weight:500}
+.vtog button,.srcs button,.srcs label,.hero .ab button,.hero .ab label{background:rgba(0,0,0,.35)}
+.lgJoin,#bkBtn{min-height:34px;padding:0 14px;font-size:13px}
+.seg{background:none;padding:0;gap:6px}
+.seg button{padding:5px 12px}
+.vtog button[aria-pressed=true],.srcs .on,.hero .ab [aria-pressed=true],.edOpt button[aria-pressed=true],.fnts button[aria-pressed=true],.lgSeg button[aria-pressed=true],.lgSeg2 button[aria-pressed=true],.seg button[aria-pressed=true],.lwrPl button.on,.lwrPl button[aria-pressed=true]{background:#fff;color:#000;box-shadow:none}
+.vtog button[aria-pressed=true] b{color:#000}
+.vtog button b{color:rgba(255,255,255,.6)}
+.lshBtns button{background:transparent;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.85);border-radius:18px}
+/* 동그란 버튼: 흰 동그라미, 가장 큰 버튼은 짙은 회색 */
+.rnd button{background:#fff;color:#000}
+.rnd button[aria-pressed=true]{background:#3a3a3a;color:#fff;box-shadow:inset 0 0 0 2px #fff}
+.rnd .badge{background:#000;color:#fff;box-shadow:0 0 0 2px #fff}
+#toShoot{right:18px;width:64px;height:64px;background:#3a3a3a;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+#toShoot svg{width:26px;height:26px}
+#apply{left:auto;right:22px;bottom:calc(84px + 64px + 14px + env(safe-area-inset-bottom));width:56px;height:56px;padding:0;border-radius:50%;justify-content:center;gap:0;font-size:0;background:#fff;color:#000;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+#apply svg{width:24px;height:24px}
+.addFab,#lgv .addFab{width:64px;height:64px;background:#3a3a3a;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+.addFab.fxFab{background:#fff;color:#000}
+.addFab.fxFab circle{fill:#fff}
+.pillFab{width:56px;height:56px;padding:0;border-radius:50%;justify-content:center;gap:0;background:#fff;color:#000;right:22px;bottom:calc(152px + env(safe-area-inset-bottom))}
+.pillFab span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.pillFab svg{width:23px;height:23px}
+.pillFab.paste{bottom:calc(152px + env(safe-area-inset-bottom))}
+.pillFab:disabled{background:#3a3a3a;color:rgba(255,255,255,.45)}
+#mg button.sel .ck{background:#fff;border-color:#fff}
+/* 탭 바: B처럼 아이콘 + 글자, 고른 탭은 흰색 */
+#nav{background:#000;border-top:1px solid #2a2a2a}
+#nav svg{display:block;width:24px;height:24px}
+#nav button{font-size:11.5px;font-weight:500;letter-spacing:0;color:#8a8a8a;gap:3px}
+#nav button[aria-current=page]{color:#fff;font-weight:700}
+.bkLinkBtn,.lshM .lshMe,.lwrMapB{background:transparent;color:#fff;box-shadow:inset 0 0 0 1.5px #fff;border-radius:999px;font-weight:500}

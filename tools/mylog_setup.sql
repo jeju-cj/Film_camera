@@ -105,6 +105,7 @@ grant update (title, invite_role) on public.trips to authenticated;
 grant select, delete on public.members to authenticated;
 grant update (name) on public.members to authenticated;
 grant select, insert, delete on public.posts, public.comments to authenticated;
+grant update (taken_at, place, area, addr, lat, lng, loc_level, memo, photos) on public.posts to authenticated;
 grant execute on function public.is_member(uuid), public.can_write(uuid), public.is_owner(uuid) to authenticated;
 
 drop policy if exists "trips read" on public.trips;
@@ -125,9 +126,11 @@ create policy "members leave" on public.members for delete to authenticated
 drop policy if exists "posts read" on public.posts;
 drop policy if exists "posts write" on public.posts;
 drop policy if exists "posts delete" on public.posts;
+drop policy if exists "posts edit" on public.posts;
 create policy "posts read" on public.posts for select to authenticated using (public.is_member(trip));
 create policy "posts write" on public.posts for insert to authenticated with check (author = auth.uid() and public.can_write(trip));
 create policy "posts delete" on public.posts for delete to authenticated using (author = auth.uid() or public.is_owner(trip));
+create policy "posts edit" on public.posts for update to authenticated using (author = auth.uid()) with check (author = auth.uid() and public.can_write(trip));
 
 drop policy if exists "comments read" on public.comments;
 drop policy if exists "comments write" on public.comments;

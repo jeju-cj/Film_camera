@@ -252,12 +252,52 @@ let rT = 0; function refreshSoon(){ clearTimeout(rT); rT = setTimeout(async () =
 function studioShots(){ return (S.shots||[]).filter(s => s.kind==='img'); }
 function openWrite(tripId, preset){
   const t = LG.trips.find(x => x.id===tripId) || LG.cur || LG.trips.find(x => canWrite(x));
+  LG.edit = null; $('lwrTitle').textContent = '새 기록'; $('lwrGo').textContent = '올리기'; $('lwrKeepW').hidden = true; $('lwrTripB').hidden = false;
   LG.writeTrip = t || null; LG.sel = preset ? [preset] : []; LG.place = null; LG.level = 'area'; LG.whenAuto = true;
   $('lwrTrip').textContent = t ? t.title : '새 로그를 먼저 만들어요';
   $('lwrMemo').value = ''; $('lwrQ').value = ''; $('lwrRes').innerHTML = ''; $('lwrRes').hidden = true;
   $('lwrWhen').value = toLocalInput(Date.now());
   drawPick(); syncPlace(); syncLevel(); fillFromPhotos();
   $('lwr').classList.add('on'); $('lwr').setAttribute('aria-hidden','false'); haptic('light');
+}
+/* ── 기록 고치기: 메모·날짜·장소·공개 범위, 올린 사진 빼기, 스튜디오 사진 더하기 ── */
+function openEdit(p){
+  const t = LG.cur; if (!t || !p) return;
+  LG.edit = p; LG.writeTrip = t; LG.sel = []; LG.whenAuto = false; LG.keep = (p.urls||[]).map((u, i) => i);
+  LG.place = p.place && p.place.lat != null && p.level !== 'hide' ? {...p.place} : null; LG.placeSrc = '예전 장소'; LG.level = p.level==='hide' ? 'area' : (p.level||'area');
+  $('lwrTitle').textContent = '기록 고치기'; $('lwrGo').textContent = '저장'; $('lwrTripB').hidden = true; $('lwrKeepW').hidden = !(p.urls||[]).length;
+  $('lwrMemo').value = p.memo || ''; $('lwrQ').value = ''; $('lwrRes').innerHTML = ''; $('lwrRes').hidden = true;
+  $('lwrWhen').value = toLocalInput(p.at || Date.now());
+  drawKeep(); drawPick(); syncPlace(); syncLevel();
+  $('lwr').classList.add('on'); $('lwr').setAttribute('aria-hidden','false'); haptic('light');
+}
+function drawKeep(){ const p = LG.edit; if (!p) return;
+  $('lwrKeep').innerHTML = LG.keep.map(i => `<div style="background-image:url(&quot;${p.urls[i]}&quot;)"><button data-kx="${i}" aria-label="이 사진 빼기">×</button></div>`).join('') || '<p class="lgEmpty">올린 사진을 모두 뺐어요.</p>'; }
+async function saveEdit(){
+  const p = LG.edit, t = LG.cur; if (!p || !t) return;
+  const memo = $('lwrMemo').value.trim(); const shots = LG.sel.map(id => (S.shots||[]).find(s => s.id===id)).filter(Boolean);
+  if (LG.keep.length + shots.length > 10){ toast('사진은 한 기록에 10장까지예요'); return; }
+  if (!memo && !shots.length && !LG.keep.length && !LG.place){ toast('사진, 메모, 장소 중 하나는 남겨 주세요'); return; }
+  const at = new Date($('lwrWhen').value).getTime() || p.at || Date.now();
+  const place = reducePlace(LG.place, LG.place ? LG.level : 'hide'), level = LG.place ? LG.level : 'hide';
+  $('lwrGo').disabled = true; prog('고치는 중…');
+  try{
+    const blobs = []; for (const sh of shots) blobs.push(await shrink(sh.blob));
+    if (t.where==='local'){
+      const all = await lget('posts', 'trip', t.id), o = all.find(x => x.id===p.id); if (!o) throw new Error('gone');
+      await lput('posts', {...o, at, place, level, memo, photos:LG.keep.map(i => o.photos[i]).concat(blobs)});
+    } else {
+      const sb = await cloud(), add = [];
+      for (let i=0;i<blobs.length;i++){ prog(`사진 올리는 중… ${i+1}/${blobs.length}`); const path = `${t.id}/${uid()}.jpg`;
+        const r = await sb.storage.from('log').upload(path, blobs[i], {contentType:'image/jpeg'}); if (r.error) throw r.error; add.push(path); }
+      const keep = LG.keep.map(i => p.paths[i]), gone = (p.paths||[]).filter(x => !keep.includes(x));
+      const r = await sb.from('posts').update({taken_at:new Date(at).toISOString(), place:place.name, area:place.area, addr:place.addr, lat:place.lat, lng:place.lng, loc_level:level, memo, photos:keep.concat(add)}).eq('id', p.id).select('id');
+      if (r.error) throw r.error; if (!r.data || !r.data.length) throw new Error('not allowed');
+      if (gone.length) sb.storage.from('log').remove(gone).catch(() => {});
+    }
+    prog('기록을 고쳤어요', 'ok'); haptic('confirm'); closeWrite(); LG.edit = null; await loadPosts(); drawTrip();
+  }catch(e){ console.warn(e); prog(/not allowed|permission|policy/i.test(e && e.message || '') ? '고칠 수 없어요. Supabase에 새 설정을 넣어야 해요' : '고치지 못했어요', 'err'); }
+  $('lwrGo').disabled = false;
 }
 function closeWrite(){ $('lwr').classList.remove('on'); $('lwr').setAttribute('aria-hidden','true'); }
 function drawPick(){
@@ -282,6 +322,7 @@ function syncPlace(){
 }
 function syncLevel(){ document.querySelectorAll('#lwrLv button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lv===LG.level)); }
 async function submitWrite(){
+  if (LG.edit) return saveEdit();
   const t = LG.writeTrip; if (!t){ toast('올릴 로그를 먼저 골라 주세요'); $('lwrTripB').click(); return; }
   const memo = $('lwrMemo').value.trim(); const shots = LG.sel.map(id => (S.shots||[]).find(s => s.id===id)).filter(Boolean);
   if (!memo && !shots.length && !LG.place){ toast('사진, 메모, 장소 중 하나는 넣어 주세요'); return; }
@@ -394,13 +435,15 @@ function build(){
   v.innerHTML = `<div class="lgBar"><button id="lgvBack" aria-label="뒤로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><b id="lgvTitle"></b><button id="lgvShare" aria-label="공유와 함께 쓰기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>
     <div class="lgvBody" id="lgvBody"></div>
     <button class="addFab" id="lgvAdd" aria-label="기록 올리기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    <div class="selAsk" id="lgPmAsk" hidden><div><p>이 기록</p><div class="rw"><button id="lgPmEdit">고치기</button><button id="lgPmDel" class="del">지우기</button></div><button class="lgPmNo" id="lgPmNo">닫기</button></div></div>
     <div class="selAsk" id="lgDelAsk" hidden><div><p id="lgDelT"></p><div class="rw"><button id="lgDelNo">취소</button><button id="lgDelYes" class="del">지우기</button></div></div></div>`;
   document.body.appendChild(v);
 
   const w = document.createElement('div'); w.id = 'lwr'; w.setAttribute('aria-hidden','true');
-  w.innerHTML = `<div class="lgBar"><button id="lwrNo" class="txt">취소</button><b>새 기록</b><button id="lwrGo" class="go">올리기</button></div>
+  w.innerHTML = `<div class="lgBar"><button id="lwrNo" class="txt">취소</button><b id="lwrTitle">새 기록</b><button id="lwrGo" class="go">올리기</button></div>
     <div class="lwrBody">
       <button class="lwrRow" id="lwrTripB"><span class="k">올릴 로그</span><span id="lwrTrip"></span><i>›</i></button>
+      <div id="lwrKeepW" hidden><div class="lwrL"><span>올린 사진</span><span>×를 누르면 빠져요</span></div><div class="lwrKeep" id="lwrKeep"></div></div>
       <div class="lwrL"><span>스튜디오에서 고르기</span><span id="lwrCount"></span></div><div class="lwrGrid" id="lwrGrid"></div>
       <label class="lwrRow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><input type="datetime-local" id="lwrWhen" aria-label="날짜와 시간"></label>
       <div class="lwrRow lwrPl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span class="pt"><b id="lwrPlace"></b><small id="lwrAddr"></small></span><button id="lwrClr" aria-label="장소 빼기">×</button><button id="lwrHere">지금 위치</button></div>
@@ -434,13 +477,19 @@ function wire(){
   $('lgvBody').addEventListener('click', e => {
     const gm = e.target.closest('[data-gm]'); if (gm){ const p = LG.posts.find(x => x.id===gm.dataset.gm); if (p) openExt(gopen(p.place)); return; }
     const ct = e.target.closest('[data-cmt]'); if (ct){ const l = ct.nextElementSibling; l.hidden = !l.hidden; if (!l.hidden) l.querySelector('input').focus(); return; }
-    const d = e.target.closest('[data-del]'); if (d){ LG.delId = d.dataset.del; LG.delMode = 'post'; $('lgDelYes').textContent = '지우기'; $('lgDelT').textContent = LG.cur && LG.cur.where==='cloud' ? '이 기록을 지울까요? 같이 쓰는 사람 화면에서도 지워져요.' : '이 기록을 지울까요?'; $('lgDelAsk').hidden = false; haptic('light'); }
+    const d0 = e.target.closest('[data-del]'); if (d0){ const pp = LG.posts.find(x => x.id===d0.dataset.del); LG.delId = d0.dataset.del; if (pp && pp.mine){ $('lgPmAsk').hidden = false; haptic('light'); return; } }
+    const d = d0; if (d){ LG.delId = d.dataset.del; LG.delMode = 'post'; $('lgDelYes').textContent = '지우기'; $('lgDelT').textContent = LG.cur && LG.cur.where==='cloud' ? '이 기록을 지울까요? 같이 쓰는 사람 화면에서도 지워져요.' : '이 기록을 지울까요?'; $('lgDelAsk').hidden = false; haptic('light'); }
   });
   $('lgvBody').addEventListener('submit', async e => { const f = e.target.closest('[data-cmf]'); if (!f) return; e.preventDefault();
     const i = f.querySelector('input'), body = i.value.trim(); if (!body) return; if (!(await needNick())) return;
     try{ const sb = await cloud(); const r = await sb.from('comments').insert({post:f.dataset.cmf, trip:LG.cur.id, author_name:nick(), body}); if (r.error) throw r.error; i.value = ''; await loadPosts(); drawTrip();
       const l = document.querySelector(`[data-cm="${f.dataset.cmf}"] .lgCmL`); if (l) l.hidden = false; }catch(err){ toast('댓글을 올리지 못했어요'); } });
   $('lgDelNo').onclick = () => { $('lgDelAsk').hidden = true; };
+  $('lgPmNo').onclick = () => { $('lgPmAsk').hidden = true; };
+  $('lgPmEdit').onclick = () => { $('lgPmAsk').hidden = true; openEdit(LG.posts.find(x => x.id===LG.delId)); };
+  $('lgPmDel').onclick = () => { $('lgPmAsk').hidden = true; LG.delMode = 'post'; $('lgDelYes').textContent = '지우기';
+    $('lgDelT').textContent = LG.cur && LG.cur.where==='cloud' ? '이 기록을 지울까요? 같이 쓰는 사람 화면에서도 지워져요.' : '이 기록을 지울까요?'; $('lgDelAsk').hidden = false; };
+  $('lwrKeep').onclick = e => { const b = e.target.closest('[data-kx]'); if (!b) return; LG.keep = LG.keep.filter(i => i !== +b.dataset.kx); haptic('tick'); drawKeep(); };
   $('lgDelYes').onclick = doDel;
   $('lwrNo').onclick = closeWrite; $('lwrGo').onclick = submitWrite;
   $('lwrGrid').onclick = e => { const b = e.target.closest('[data-sid]'); if (!b) return; const id = b.dataset.sid, k = LG.sel.indexOf(id);
@@ -508,6 +557,7 @@ const prevBack = window.__appBack;
 window.__appBack = () => {
   if (!$('lgAsk').hidden){ $('lgAskNo').onclick(); return true; }
   if (!$('lgDelAsk').hidden){ $('lgDelAsk').hidden = true; return true; }
+  if (!$('lgPmAsk').hidden){ $('lgPmAsk').hidden = true; return true; }
   if ($('lmp') && !$('lmp').hidden){ $('lmp').hidden = true; return true; }
   if ($('ltp').classList.contains('on')){ $('ltp').classList.remove('on'); return true; }
   if ($('lsh').classList.contains('on')){ closeShare(); return true; }

@@ -106,8 +106,11 @@ function hereNow(){ return new Promise((ok, no) => { if (!navigator.geolocation)
 function reducePlace(p, level){
   if (!p || level==='hide') return {name:'', area:'', addr:'', lat:null, lng:null};
   if (level==='area') return {name:(p.custom && p.name) || p.area || (p.addr||'').split(' ').pop() || '', area:p.area, addr:p.addr, lat:p.lat==null?null:Math.round(p.lat*100)/100, lng:p.lng==null?null:Math.round(p.lng*100)/100};
-  return {...p};
+  return {...p, name:(p.custom && p.name) || p.area || p.name || ''};
 }
+/* 기록에 보이는 장소 글자: 동네 + 고른 이름 (예: 협재리 우리집 옥상), 이름이 없으면 동네만 */
+function placeText(pl){ if (!pl) return ''; const a = (pl.area||'').trim(), n = (pl.name||'').trim();
+  if (a && n && n !== a && !n.includes(a)) return `${a} ${n}`; return n || a; }
 const gmap = (p, level) => `https://maps.google.com/maps?q=${p.lat},${p.lng}&z=${level==='area'?13:16}&hl=ko&output=embed`;
 const gopen = p => `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
 
@@ -212,21 +215,21 @@ function drawTrip(){
   const cover = (ps.find(p => p.urls.length)||{}).urls?.[0];
   const av = t.members.map(m => `<span class="lgAv" style="background:${colorOf(t,m.uid)}">${esc(initial(m.name))}</span>`).join('');
   const who = t.members.length>1 ? `${t.members.map(m => esc(m.name||'이름 없음')).join(' · ')}가 함께 쓰는 로그` : (t.where==='cloud'?'혼자 쓰는 중 · 공유로 초대할 수 있어요':'이 폰에만 저장된 로그');
-  const pins = ps.filter(p => p.place && p.place.lat!=null);
   let h = `<div class="lgHero">${cover?`<img src="${esc(cover)}" alt="">`:''}<div class="lgHt"><small>${esc(range(ps.map(p => p.at)) || fmtShort(t.created||Date.now()))}</small><h1>${esc(t.title)}</h1><div class="lgWho">${t.members.length>1?`<span class="lgAvs">${av}</span>`:''}<span>${who}</span></div></div></div>`;
-  if (pins.length) h += `<div class="lgMap"><div id="lgMapBox"></div><div class="lgMapFt"><span>다녀간 곳 ${new Set(pins.map(p => p.place.name+p.place.lat)).size} · 사진 ${ps.reduce((n,p) => n+p.urls.length, 0)} · 기록 ${ps.length}</span></div></div>`;
+  const spots = new Set(ps.map(p => placeText(p.place)).filter(Boolean)).size;
+  if (ps.length) h += `<p class="lgStat">${spots?`다녀간 곳 ${spots} · `:''}사진 ${ps.reduce((n,p) => n+p.urls.length, 0)} · 기록 ${ps.length}</p>`;
   if (!ps.length) h += `<div class="lgEmpty"><b>아직 기록이 없어요</b><p>${canWrite(t)?'아래 + 버튼으로 스튜디오 사진과 메모를 올려 보세요.':'보기만 할 수 있는 로그예요.'}</p></div>`;
   let day = '';
   ps.forEach(p => { const d = fmtDay(p.at); if (d!==day){ day = d; h += `<div class="lgDay">${d}</div>`; }
     const c = colorOf(t, p.author);
     const ph = p.urls.length===1 ? `<img class="lgPh1" src="${esc(p.urls[0])}" alt="사진 크게 보기" loading="lazy" data-pv="${p.id}" data-i="0">` : p.urls.length ? `<div class="lgPhs">${p.urls.map((u,i) => `<img src="${esc(u)}" alt="사진 크게 보기" loading="lazy" data-pv="${p.id}" data-i="${i}">`).join('')}</div>` : '';
-    const map = p.place && p.place.lat!=null ? `<button class="lgGm" data-gm="${p.id}" aria-label="${esc(p.place.name||'이곳')} 구글 지도로 열기"><iframe src="${esc(gmap(p.place, p.level))}" loading="lazy" tabindex="-1" referrerpolicy="no-referrer-when-downgrade" title="${esc(p.place.name||'장소')} 지도"></iframe><span>구글 지도에서 열기 ›</span></button>` : '';
+    const map = '';
     const cm = t.where==='cloud' ? `<div class="lgCm" data-cm="${p.id}"><button class="lgCmT" data-cmt="${p.id}">${p.comments.length?`댓글 ${p.comments.length}`:'댓글 달기'}</button><div class="lgCmL" hidden>${p.comments.map(x => `<p><b style="color:${colorOf(t,x.author)}">${esc(x.author_name||'')}</b> ${esc(x.body)}</p>`).join('')}<form data-cmf="${p.id}"><input maxlength="300" placeholder="댓글을 남겨요" aria-label="댓글"><button>올리기</button></form></div></div>` : '';
-    h += `<article class="lgPost" data-pid="${p.id}"><div class="lgPh"><span class="lgAv" style="background:${c}">${esc(initial(p.authorName))}</span><b>${esc(p.authorName||'')}</b><span>${fmtTime(p.at)}${p.place && p.place.name?` · ${esc(p.place.name)}`:''}</span>${p.mine || t.mine?`<button class="lgDel" data-del="${p.id}" aria-label="이 기록 지우기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>`:''}</div>
+    h += `<article class="lgPost" data-pid="${p.id}"><div class="lgPh"><span class="lgAv" style="background:${c}">${esc(initial(p.authorName))}</span><b>${esc(p.authorName||'')}</b><span>${fmtTime(p.at)}${placeText(p.place)?` · ${esc(placeText(p.place))}`:''}</span>${p.mine || t.mine?`<button class="lgDel" data-del="${p.id}" aria-label="이 기록 지우기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>`:''}</div>
       ${ph}${p.memo?`<p class="lgMemo">${esc(p.memo)}</p>`:''}${map}${p.filter?`<small class="lgMeta">필터 ${esc(p.filter)}</small>`:''}${cm}</article>`; });
   $('lgvBody').innerHTML = h; $('lgvBody').scrollTop = 0;
   $('lgvAdd').hidden = !canWrite(t);
-  if (pins.length) drawMap(pins, t);
+
 }
 /* 다녀간 곳 지도: 오픈스트리트맵 실제 지도에 핀 */
 async function drawMap(pins, t){
@@ -318,7 +321,7 @@ async function fillFromPhotos(){
 }
 function syncPlace(){
   const p = LG.place;
-  $('lwrPlace').textContent = p ? (p.name || p.area || '이름 없는 곳') : '장소 없음';
+  $('lwrPlace').textContent = p ? (placeText({...p, name:p.custom ? p.name : ''}) || p.name || '이름 없는 곳') : '장소 없음';
   $('lwrAddr').textContent = p ? [p.addr, LG.placeSrc].filter(Boolean).join(' · ') : '지금 위치나 검색으로 넣어요';
   $('lwrClr').hidden = !p;
 }
@@ -517,7 +520,7 @@ function wire(){
       box.innerHTML = own + (rs.length ? rs.map((r,i) => `<button data-fi="${i}"><b>${esc(r.name||r.area)}</b><small>${esc(r.addr)}</small></button>`).join('') : '<p>검색 결과는 없어요.</p>'); }
     catch(err){ box.innerHTML = own + '<p>지금은 검색이 안 돼요.</p>'; } };
   $('lwrRes').onclick = e => { if (e.target.closest('[data-own]')){ ownName($('lwrQ').value); haptic('tick'); return; }
-    const b = e.target.closest('[data-fi]'); if (!b) return; LG.place = LG.found[+b.dataset.fi]; LG.placeSrc = '검색'; $('lwrQ').value = ''; $('lwrRes').hidden = true; syncPlace(); haptic('tick'); };
+    const b = e.target.closest('[data-fi]'); if (!b) return; LG.place = {...LG.found[+b.dataset.fi], custom:true}; LG.placeSrc = '검색'; $('lwrQ').value = ''; $('lwrRes').hidden = true; syncPlace(); haptic('tick'); };
   $('lwrLv').onclick = e => { const b = e.target.closest('[data-lv]'); if (!b) return; LG.level = b.dataset.lv; syncLevel(); haptic('tick'); };
   $('lwrTripB').onclick = async () => { await loadTrips(); const ws = LG.trips.filter(canWrite);
     $('ltpList').innerHTML = ws.length ? ws.map(t => `<button data-tp="${esc(t.id)}"${LG.writeTrip && LG.writeTrip.id===t.id?' aria-pressed="true"':''}><b>${esc(t.title)}</b><small>${t.members.length>1?`함께 쓰는 중 · ${t.members.length}명`:t.where==='local'?'이 폰에만':'혼자 쓰는 중'}</small></button>`).join('') : '<p class="lgEmpty">아직 로그가 없어요.</p>';
@@ -570,7 +573,7 @@ const PV = {n:0, i:0, s:1, x:0, y:0, img:null};
 function openPv(p, i){
   const T = $('lpvT'); PV.n = p.urls.length; PV.i = i; pvReset();
   T.innerHTML = p.urls.map(u => `<div class="lpvS"><img src="${esc(u)}" alt="" draggable="false"></div>`).join('');
-  $('lpvCap').textContent = [fmtDay(p.at)+' '+fmtTime(p.at), p.place && p.place.name].filter(Boolean).join(' · ');
+  $('lpvCap').textContent = [fmtDay(p.at)+' '+fmtTime(p.at), placeText(p.place)].filter(Boolean).join(' · ');
   $('lpvL').hidden = $('lpvR').hidden = PV.n < 2;
   const V = $('lpv'); if (V.parentNode !== document.body) document.body.appendChild(V); V.hidden = false; V.style.background = ''; T.style.transform = '';
   requestAnimationFrame(() => { T.style.scrollBehavior = 'auto'; T.scrollLeft = i * T.clientWidth; T.style.scrollBehavior = ''; pvCount(); V.classList.add('on'); });

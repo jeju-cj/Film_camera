@@ -77,6 +77,7 @@ async function login(){
 async function fromLink(){
   const h = location.hash.slice(1); if (!/access_token=|error_description=/.test(h)) return;
   const q = new URLSearchParams(h); history.replaceState(null, '', location.pathname + location.search);
+  if (!$('lgAsk').hidden && $('lgAskNo').onclick) $('lgAskNo').click(); /* 기다리던 메일 확인 창은 닫기 */
   if (q.get('error_description')){ prog('링크가 만료됐거나 이미 쓴 링크예요. 다시 받아 주세요', 'err'); return; }
   try{ const sb = await X.cloud(); const r = await sb.auth.setSession({access_token:q.get('access_token'), refresh_token:q.get('refresh_token')}); if (r.error) throw r.error;
     await me(); haptic('confirm'); prog(BK.user && BK.user.email ? '이메일로 연결했어요' : '다시 연결했어요', 'ok'); X.refresh();
@@ -136,5 +137,6 @@ $('bk').addEventListener('click', e => {
 });
 const prevBack = window.__appBack;
 fromLink();
+window.addEventListener('hashchange', fromLink); /* 앱이 켜진 채로 링크가 오면 주소 뒤(#)만 바뀌어요 */
 window.__appBack = () => { if ($('bk').classList.contains('on') && $('lgAsk').hidden){ $('bk').classList.remove('on'); return true; } return prevBack ? prevBack() : false; };
 })();

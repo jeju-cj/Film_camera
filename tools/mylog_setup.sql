@@ -1,9 +1,9 @@
--- 그해, 제주 · 마이로그 함께 쓰기용 클라우드 준비
--- Supabase 프로젝트의 SQL Editor에 이 파일 전체를 붙여 넣고 Run 을 한 번 누르면 돼요. 여러 번 눌러도 괜찮아요.
--- 만드는 것: 로그(trips) · 함께 쓰는 사람(members) · 기록(posts) · 댓글(comments) 표, 사진 보관함(log), 접근 규칙.
--- 규칙: 초대 코드로 들어온 사람만 그 로그의 글·사진·위치를 볼 수 있어요.
+/* 그해, 제주 · 마이로그 함께 쓰기용 클라우드 준비 */
+/* Supabase 프로젝트의 SQL Editor에 이 파일 전체를 붙여 넣고 Run 을 한 번 누르면 돼요. 여러 번 눌러도 괜찮아요. */
+/* 만드는 것: 로그(trips) · 함께 쓰는 사람(members) · 기록(posts) · 댓글(comments) 표, 사진 보관함(log), 접근 규칙. */
+/* 규칙: 초대 코드로 들어온 사람만 그 로그의 글·사진·위치를 볼 수 있어요. */
 
--- ── 표 ──
+/* ── 표 ── */
 create table if not exists public.trips (
   id uuid primary key default gen_random_uuid(),
   title text not null check (char_length(title) between 1 and 60),
@@ -47,7 +47,7 @@ create index if not exists posts_trip on public.posts (trip);
 create index if not exists comments_trip on public.comments (trip);
 create index if not exists members_uid on public.members (uid);
 
--- ── 확인용 함수 ──
+/* ── 확인용 함수 ── */
 create or replace function public.is_member(t uuid) returns boolean
   language sql security definer stable set search_path = public as
   $$ select exists (select 1 from members where trip = t and uid = auth.uid()) $$;
@@ -58,7 +58,7 @@ create or replace function public.is_owner(t uuid) returns boolean
   language sql security definer stable set search_path = public as
   $$ select exists (select 1 from trips where id = t and owner = auth.uid()) $$;
 
--- ── 앱이 부르는 기능 ──
+/* ── 앱이 부르는 기능 ── */
 create or replace function public.create_trip(t text, nick text) returns uuid
   language plpgsql security definer set search_path = public as $$
 declare nid uuid;
@@ -91,13 +91,13 @@ end $$;
 revoke all on function public.create_trip(text, text), public.join_trip(text, text), public.new_invite(uuid) from public, anon;
 grant execute on function public.create_trip(text, text), public.join_trip(text, text), public.new_invite(uuid) to authenticated;
 
--- ── 접근 규칙 ──
+/* ── 접근 규칙 ── */
 alter table public.trips enable row level security;
 alter table public.members enable row level security;
 alter table public.posts enable row level security;
 alter table public.comments enable row level security;
 
--- 앱이 쓸 수 있는 것만 정확히 열어요 (프로젝트 만들 때 고른 자동 설정과 상관없이 같게)
+/* 앱이 쓸 수 있는 것만 정확히 열어요 (프로젝트 만들 때 고른 자동 설정과 상관없이 같게) */
 grant usage on schema public to authenticated;
 revoke all on public.trips, public.members, public.posts, public.comments from anon, authenticated;
 grant select, delete on public.trips to authenticated;
@@ -137,7 +137,7 @@ create policy "comments write" on public.comments for insert to authenticated
   with check (author = auth.uid() and public.is_member(trip) and exists (select 1 from public.posts p where p.id = post and p.trip = comments.trip));
 create policy "comments delete" on public.comments for delete to authenticated using (author = auth.uid() or public.is_owner(trip));
 
--- ── 사진 보관함 (비공개) ──
+/* ── 사진 보관함 (비공개) ── */
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
   values ('log', 'log', false, 5242880, array['image/jpeg'])
   on conflict (id) do update set public = false, file_size_limit = 5242880, allowed_mime_types = array['image/jpeg'];
@@ -151,7 +151,7 @@ create policy "log photos add" on storage.objects for insert to authenticated
 create policy "log photos delete" on storage.objects for delete to authenticated
   using (bucket_id = 'log' and (owner_id = auth.uid()::text or public.is_owner(((storage.foldername(name))[1])::uuid)));
 
--- ── 같이 쓰는 사람이 올리면 바로 보이게 ──
+/* ── 같이 쓰는 사람이 올리면 바로 보이게 ── */
 do $$ begin
   begin alter publication supabase_realtime add table public.posts; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.comments; exception when duplicate_object then null; end;

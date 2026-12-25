@@ -42,32 +42,46 @@ function draw(){
   $('bkBody').innerHTML = `<div class="lshL">계정</div>${acct}${linked()?'':back}${backup}`;
 }
 
+/* 메일 링크를 누르면 돌아올 곳: 안드로이드 앱이면 앱으로, 브라우저면 이 페이지로 */
+const backTo = () => window.JejuFilm ? 'jejufilm://auth' : location.origin + location.pathname;
+const waitNote = '메일함에서 링크를 누른 뒤 확인을 눌러 주세요. 숫자 코드가 왔다면 여기에 넣어도 돼요.';
+
 /* ── 이메일 연결(익명 → 이메일 계정, 같은 사람 그대로) ── */
-const codeOk = c => /^\d{6,10}$/.test(c);
 async function linkEmail(){
-  const v = await X.ask('이메일 연결하기', [{k:'e', label:'이메일', ph:'코드를 받을 이메일', max:80}], '코드 받기'); if (!v || !v.e) return;
+  const v = await X.ask('이메일 연결하기', [{k:'e', label:'이메일', ph:'링크를 받을 이메일', max:80}], '메일 받기'); if (!v || !v.e) return;
   const email = v.e.trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ toast('이메일 주소를 확인해 주세요'); return; }
-  try{ const sb = await me(); prog('코드를 보내는 중…'); const r = await sb.auth.updateUser({email}); if (r.error) throw r.error; prog('이메일로 코드를 보냈어요', 'ok');
-    for (let i=0;i<3;i++){
-      const c = await X.ask('이메일로 온 코드', [{k:'c', label:`${email} 로 온 숫자 코드`, ph:'숫자 6자리', max:10}], '확인'); if (!c || !c.c) return;
-      const vr = await sb.auth.verifyOtp({email, token:c.c.trim(), type:'email_change'});
-      if (!vr.error){ haptic('confirm'); prog('이메일을 연결했어요', 'ok'); await open(); return; }
-      toast(codeOk(c.c.trim()) ? '코드가 맞지 않아요. 다시 넣어 주세요' : '숫자 코드만 넣어 주세요');
+  try{ const sb = await me(); prog('메일을 보내는 중…'); const r = await sb.auth.updateUser({email}, {emailRedirectTo: backTo()}); if (r.error) throw r.error; prog('메일을 보냈어요', 'ok');
+    for (let i=0;i<6;i++){
+      const c = await X.ask('메일을 확인해 주세요', [{k:'c', label:waitNote, ph:'코드 (없으면 비워 두기)', max:10}], '확인'); if (!c) return;
+      const code = (c.c||'').trim();
+      if (code){ const vr = await sb.auth.verifyOtp({email, token:code, type:'email_change'}); if (vr.error){ toast('코드가 맞지 않아요'); continue; } }
+      await sb.auth.refreshSession().catch(() => {}); await me();
+      if (BK.user && BK.user.email === email){ haptic('confirm'); prog('이메일을 연결했어요', 'ok'); await open(); return; }
+      toast('아직 확인되지 않았어요. 메일의 링크를 먼저 눌러 주세요');
     }
   }catch(e){ console.warn(e); prog(errText(e, '이메일을 연결하지 못했어요'), 'err'); }
 }
 /* ── 새로 깐 앱에서 돌아오기 ── */
 async function login(){
-  const v = await X.ask('이메일로 돌아오기', [{k:'e', label:'예전에 연결한 이메일', ph:'이메일', max:80}], '코드 받기'); if (!v || !v.e) return;
+  const v = await X.ask('이메일로 돌아오기', [{k:'e', label:'예전에 연결한 이메일', ph:'이메일', max:80}], '메일 받기'); if (!v || !v.e) return;
   const email = v.e.trim().toLowerCase();
-  try{ const sb = await me(); prog('코드를 보내는 중…'); const r = await sb.auth.signInWithOtp({email, options:{shouldCreateUser:false}}); if (r.error) throw r.error; prog('이메일로 코드를 보냈어요', 'ok');
-    for (let i=0;i<3;i++){
-      const c = await X.ask('이메일로 온 코드', [{k:'c', label:`${email} 로 온 숫자 코드`, ph:'숫자 6자리', max:10}], '확인'); if (!c || !c.c) return;
-      const vr = await sb.auth.verifyOtp({email, token:c.c.trim(), type:'email'});
-      if (!vr.error){ haptic('confirm'); prog('다시 연결했어요', 'ok'); X.refresh(); await open(); return; }
-      toast('코드가 맞지 않아요. 다시 넣어 주세요');
-    }
+  try{ const sb = await me(); prog('메일을 보내는 중…'); const r = await sb.auth.signInWithOtp({email, options:{shouldCreateUser:false, emailRedirectTo: backTo()}}); if (r.error) throw r.error; prog('메일을 보냈어요', 'ok');
+    const c = await X.ask('메일을 확인해 주세요', [{k:'c', label:'메일의 링크를 누르면 앱으로 돌아와 바로 연결돼요. 숫자 코드가 왔다면 여기에 넣어요.', ph:'코드 (없으면 닫기)', max:10}], '확인');
+    const code = c && (c.c||'').trim(); if (!code) return;
+    const vr = await sb.auth.verifyOtp({email, token:code, type:'email'});
+    if (!vr.error){ haptic('confirm'); prog('다시 연결했어요', 'ok'); X.refresh(); await open(); return; }
+    toast('코드가 맞지 않아요');
   }catch(e){ console.warn(e); prog(errText(e, '돌아오지 못했어요'), 'err'); }
+}
+/* 메일 링크로 돌아왔을 때 (주소 뒤에 로그인 정보가 붙어 와요) */
+async function fromLink(){
+  const h = location.hash.slice(1); if (!/access_token=|error_description=/.test(h)) return;
+  const q = new URLSearchParams(h); history.replaceState(null, '', location.pathname + location.search);
+  if (q.get('error_description')){ prog('링크가 만료됐거나 이미 쓴 링크예요. 다시 받아 주세요', 'err'); return; }
+  try{ const sb = await X.cloud(); const r = await sb.auth.setSession({access_token:q.get('access_token'), refresh_token:q.get('refresh_token')}); if (r.error) throw r.error;
+    await me(); haptic('confirm'); prog(BK.user && BK.user.email ? '이메일로 연결했어요' : '다시 연결했어요', 'ok'); X.refresh();
+    setTimeout(() => { window.APPX.openDeck('my'); setTimeout(open, 500); }, 1600);
+  }catch(e){ console.warn(e); prog('연결하지 못했어요. 다시 해 주세요', 'err'); }
 }
 function errText(e, fb){ const m = String((e && (e.message || e.msg)) || '');
   if (/rate|seconds|too many/i.test(m)) return '잠시 뒤에 다시 해 주세요 (메일은 자주 못 보내요)';
@@ -121,5 +135,6 @@ $('bk').addEventListener('click', e => {
   if (id==='bkLink') linkEmail(); else if (id==='bkLogin') login(); else if (id==='bkUp') up(); else if (id==='bkDown') down();
 });
 const prevBack = window.__appBack;
+fromLink();
 window.__appBack = () => { if ($('bk').classList.contains('on') && $('lgAsk').hidden){ $('bk').classList.remove('on'); return true; } return prevBack ? prevBack() : false; };
 })();

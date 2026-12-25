@@ -574,3 +574,59 @@ h2.t{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:6px 0 2px}
 .lpvTop .lpvCov.on{background:var(--acc);color:#000}
 .lpvTop .lpvCov[hidden]{display:none}
 .lgPh1,.lgPhs img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+
+/* ── 2.29 A안 '필름 앨범' 테마 + B 스타일 버튼 + 애플식 움직임 ── */
+:root{--bg:#0b0a09;--s1:#1a1714;--s2:#26221e;--ink:#f2ebe1;--mute:rgba(242,235,225,.6);--faint:rgba(242,235,225,.32);--acc:#d9814f;--glass:rgba(26,23,20,.62);--line:#2a2622;--serif:"Noto Serif KR",serif;--btn:#f2ebe1;--btn2:#3a3a3a}
+body{font-size:14px;color:var(--ink)}
+#app,#lgv,#lwr{background:var(--bg)}
+#deck{background:#0f0d0b}
+#det,.dhero::after{background-color:var(--bg)}
+button:active{transform:scale(.96)}
+/* 제목·글씨: 명조 제목, 조금 작게 */
+h2.t{font-family:var(--serif);font-size:25px;font-weight:600;letter-spacing:-.005em;margin:8px 0 2px}
+.sub{font-family:var(--serif);font-size:13px}
+.mon{font-family:var(--serif);font-size:12px;font-weight:400;letter-spacing:.3em;color:rgba(242,235,225,.62)}
+.mon::after{background:var(--line)}
+.info b{font-family:var(--serif);font-size:20px;font-weight:600;letter-spacing:0}
+.info .sp{font-size:11px;letter-spacing:.28em;font-weight:500}
+.info p{font-size:13px}
+.sheet h3{font-family:var(--serif);font-size:19px;font-weight:600;letter-spacing:0}
+.dhead h1{font-size:30px}
+.dhead p{font-size:15px}
+.dstory{font-size:15px}
+.lgHt h1{font-family:var(--serif);font-size:23px;font-weight:600;letter-spacing:0}
+.lgEmpty b{font-family:var(--serif);font-weight:600}
+.sheet>div{background:rgba(26,23,20,.95)}
+.lgCard,.lgSeg button{background:var(--s1)}
+/* 버튼: B 스타일 (흰 알약·흰 동그라미, 큰 버튼은 짙은 회색) */
+.go,.lshBig,.lgAsk .rw button:last-child,.lmpTop #lmpOk,.lgBar button.go,.lpvTop .lpvCov.on{background:var(--btn);color:#111;border-radius:999px}
+.lgSeg button{border-radius:999px;background:transparent;box-shadow:inset 0 0 0 1.5px rgba(242,235,225,.85);font-weight:500}
+.lgSeg button[aria-pressed=true]{background:var(--btn);color:#111;box-shadow:none}
+#apply{background:var(--btn);color:#111;backdrop-filter:none;-webkit-backdrop-filter:none}
+#toShoot{background:var(--btn);color:#111}
+.addFab,#lgv .addFab{background:var(--btn2);color:#fff}
+.pillFab{background:var(--btn);color:#111}
+.info button{color:var(--ink);background:transparent;box-shadow:inset 0 0 0 1.5px rgba(242,235,225,.85);border-radius:999px;padding:0 16px;min-height:36px;margin-top:10px;font-weight:500}
+.lgJoin{color:var(--ink);font-weight:500}
+/* 탭 바: 글자만 */
+#nav{background:rgba(14,13,12,.82);border-top:.5px solid var(--line);padding:4px 6px calc(6px + env(safe-area-inset-bottom))}
+#nav svg{display:none}
+#nav button{flex:1;min-width:0;min-height:48px;font-size:14px;font-weight:500;letter-spacing:.06em;color:rgba(242,235,225,.42)}
+#nav button[aria-current=page]{color:var(--ink);font-weight:700}
+#nav button[hidden]{display:none}
+/* 큰 제목이 스크롤하면 위 작은 제목으로 접힘 */
+.scr::before{content:attr(data-title);position:absolute;left:0;right:0;top:0;height:44px;z-index:3;display:flex;align-items:center;justify-content:center;font:600 15px/1 var(--serif);background:rgba(15,13,11,.84);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:.5px solid var(--line);opacity:0;transition:opacity .22s;pointer-events:none}
+.scr.cl::before{opacity:1}
+/* 화면 넘김: 새 화면은 오른쪽에서, 뒤 화면은 왼쪽으로 물러나며 어두워짐 */
+#deck{transition:transform .55s var(--sp),filter .45s var(--sp),border-radius .45s var(--sp),visibility 0s .55s}
+#deck.on{transition:transform .5s var(--sp),filter .45s var(--sp),border-radius .45s var(--sp),visibility 0s 0s}
+body:has(#det.on) #deck.on:not(.drag),body:has(#lgv.on) #deck.on:not(.drag){transform:translateX(-24%);filter:brightness(.5)}
+#lgv,#lwr{opacity:1;transform:translateX(100%);box-shadow:-20px 0 40px rgba(0,0,0,.5);transition:transform .5s var(--sp),visibility 0s .5s}
+#lgv.on,#lwr.on{transform:none;transition:transform .5s var(--sp)}
+body:has(#lwr.on) #lgv.on{transform:translateX(-24%);filter:brightness(.5);transition:transform .5s var(--sp),filter .45s}
+/* 아래 시트: 뒤 화면이 살짝 작아지고 둥글어짐 */
+body:has(.sheet.on) #deck.on:not(.drag){transform:scale(.94) translateY(6px);border-radius:22px;filter:brightness(.7)}
+.sheet>div{transition:transform .5s cubic-bezier(.32,1.12,.5,1)}
+/* 사진 누를 때 살짝 눌림 */
+#mg button:active,.lgCard:active,.cg button:active,.lgPh1:active,.lgPhs img:active{transform:scale(.97)}
+@media (prefers-reduced-motion: reduce){#deck,#lgv,#lwr,.sheet>div,.scr::before{transition:none!important}}

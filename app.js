@@ -1,6 +1,6 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.28.1';
+const VERSION = '2.29.0';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {capPos:null,capFont:'pen',capColor:'auto',capShadow:'soft',cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,geo:true,auto:true,flash:false,exp:0,zoom:1,
@@ -754,7 +754,11 @@ $('zr').addEventListener('input', e => { S.zoom = +e.target.value; const step = 
 $('modes').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) setMode(b.dataset.m); });
 $('shut').onclick = shoot;
 $('thumb').onclick = () => openDeck('my'); $('curcam').onclick = () => openDeck('cams'); $('toShoot').onclick = closeDeck;
-$('nav').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b && b.dataset.s!==S.tab) setTab(b.dataset.s); });
+$('nav').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; haptic('tick'); if (b.dataset.s==='shoot'){ closeDeck(); return; } if (b.dataset.s!==S.tab) setTab(b.dataset.s); });
+/* 큰 제목이 스크롤하면 위 작은 제목으로 접힘 */
+document.addEventListener('scroll', e => { const pg = e.target; if (!pg.classList || !pg.classList.contains('page')) return; const sc = pg.closest('.scr'); if (!sc) return;
+  const on = pg.scrollTop > 38; if (on && !sc.dataset.title){ const h = sc.querySelector('h2.t'); sc.dataset.title = h ? h.textContent.trim() : ''; }
+  if (on !== sc.classList.contains('cl')){ if (on){ const h = sc.querySelector('h2.t'); if (h) sc.dataset.title = h.textContent.trim(); } sc.classList.toggle('cl', on); } }, true);
 $('sDay').onclick = () => useSample('day'); $('sNight').onclick = () => useSample('night');
 const toShootFile = e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; readFile(f, c => { S.userImg = true; S.img = c; $('sDay').classList.remove('on'); toast('옆으로 밀어 카메라를 바꿔 보세요'); }); };
 $('fCam').onchange = toShootFile; $('fAlb').onchange = toShootFile;

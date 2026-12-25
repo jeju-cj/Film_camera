@@ -1,6 +1,6 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.24.1';
+const VERSION = '2.24.2';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {capPos:null,capFont:'pen',capColor:'auto',capShadow:'soft',cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,geo:false,auto:true,flash:false,exp:0,zoom:1,
@@ -785,6 +785,7 @@ function selSync(){
   $('myTitle').textContent = cp ? '붙여넣기' : SEL.on ? '선택' : '스튜디오';
   $('selAll').textContent = SEL.ids.size && SEL.ids.size===S.shots.length ? '전체 해제' : '전체 선택';
   $('selDel').disabled = !SEL.ids.size; $('selDel').querySelector('span').textContent = SEL.ids.size ? `${SEL.ids.size}장 지우기` : '지우기';
+  $('selDown').disabled = !SEL.ids.size; $('selDown').querySelector('span').textContent = SEL.ids.size ? `${SEL.ids.size}장 폰 앨범에` : '폰 앨범에';
   $('myCount').textContent = selHint();
   document.querySelectorAll('#mg [data-id]').forEach(b => b.classList.toggle('sel', SEL.ids.has(b.dataset.id)));
 }
@@ -856,6 +857,11 @@ $('gvLog').onclick = () => { const s = S.shots[gi]; if (!s || s.kind!=='img'){ t
   if (ED.on && ED.dirty){ toast('바꾼 필터는 저장 버튼으로 먼저 저장해 주세요'); return; }
   if (window.LOG) window.LOG.openWrite(s.id); };
 $('selAll').onclick = () => { if (SEL.ids.size===S.shots.length) SEL.ids.clear(); else S.shots.forEach(s => SEL.ids.add(s.id)); selSync(); };
+/* 고른 사진·동영상을 한 번에 폰 앨범(from제주)으로 */
+$('selDown').onclick = async () => { const list = S.shots.filter(s => SEL.ids.has(s.id)); if (!list.length) return;
+  $('selDown').disabled = true; let n = 0, k = 0; prog(`폰 앨범에 저장하는 중… 0/${list.length}`);
+  for (const s of list){ k++; prog(`폰 앨범에 저장하는 중… ${k}/${list.length}`); try{ if (await saveToPhone(s, true)) n++; }catch(e){} await new Promise(r => setTimeout(r, 120)); }
+  haptic('confirm'); prog(n===list.length ? `${n}장을 폰 앨범 from제주에 저장했어요` : `${list.length}장 중 ${n}장을 저장했어요`, n ? 'ok' : 'err'); selEnd(); };
 $('selDel').onclick = () => { if (!SEL.ids.size) return; $('selAskT').textContent = `사진 ${SEL.ids.size}장을 스튜디오에서 지울까요?`; $('selAsk').hidden = false; haptic('light'); };
 $('selNo').onclick = () => { $('selAsk').hidden = true; };
 $('selYes').onclick = () => { const n = SEL.ids.size;

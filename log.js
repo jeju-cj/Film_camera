@@ -443,7 +443,7 @@ function build(){
     <button class="addFab" id="lgNew" aria-label="새 마이로그"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>`;
   document.querySelector('#deck .tabs').appendChild(sec);
   const nb = document.createElement('button'); nb.dataset.s = 'log';
-  nb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>마이로그';
+  nb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 4h10a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4z"/><path d="M9 9h6M9 13h4"/></svg>마이로그';
   $('nav').appendChild(nb);
   if (!HAS_CLOUD) $('lgJoin').hidden = true;
 

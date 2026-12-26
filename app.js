@@ -1,6 +1,6 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.29.5';
+const VERSION = '2.30.0';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {capPos:null,capFont:'pen',capColor:'auto',capShadow:'soft',cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,geo:true,auto:true,flash:false,exp:0,zoom:1,
@@ -166,7 +166,7 @@ const nativeShutter = () => !!(window.JejuFilm && typeof JejuFilm.shutter === 'f
 function loadShutter(){ if (SHL || nativeShutter()) return SHL; if (!audio()) return null;
   SHL = fetch('sounds/shutter.wav?v=3').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).then(b => { SHB = b; }).catch(() => {}); return SHL; }
 ['pointerdown','touchstart'].forEach(ev => document.addEventListener(ev, () => { if (!nativeShutter() && audio() && AC.state==='suspended') AC.resume(); }, {capture:true, passive:true}));
-function click(){ if (!S.snd) return;
+function click(){ if (!S.snd) return; try{ if (window.JejuFilm && typeof JejuFilm.silent==='function' && JejuFilm.silent()) return; }catch(e){}
   if (nativeShutter()){ try{ if (JejuFilm.shutter()) return; }catch(e){} }
   try{ if (!audio()) return; if (AC.state==='suspended') AC.resume();
   if (SHB){ const n = AC.createBufferSource(); n.buffer = SHB; n.connect(AC.destination); n.start(); return; }
@@ -174,7 +174,7 @@ function click(){ if (!S.snd) return;
   const sr = AC.sampleRate;
   [0,.07].forEach((at,j) => { const b = AC.createBuffer(1,sr*.05,sr), d = b.getChannelData(0); for (let i=0;i<d.length;i++) d[i] = (Math.random()*2-1)*Math.pow(1-i/d.length,4)*(j?.6:1);
     const n = AC.createBufferSource(), f = AC.createBiquadFilter(); f.type='bandpass'; f.frequency.value = j?1800:3200; n.buffer = b; n.connect(f); f.connect(AC.destination); n.start(AC.currentTime+at); }); }catch(e){} }
-function beep(){ if (!S.snd) return; try{ AC = AC || new (window.AudioContext||window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 1320; g.gain.setValueAtTime(.06,AC.currentTime); g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+.12); o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime+.13); }catch(e){} }
+function beep(){ if (!S.snd) return; try{ if (window.JejuFilm && typeof JejuFilm.silent==='function' && JejuFilm.silent()) return; }catch(e){} try{ AC = AC || new (window.AudioContext||window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 1320; g.gain.setValueAtTime(.06,AC.currentTime); g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+.12); o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime+.13); }catch(e){} }
 
 /* 사진 만들기 */
 async function addShot(blob, kind, c, extra){

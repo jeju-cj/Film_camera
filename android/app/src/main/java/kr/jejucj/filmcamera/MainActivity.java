@@ -7,6 +7,9 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.media.ExifInterface;
 import android.media.MediaActionSound;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.media.SoundPool;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -57,7 +60,8 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setGeolocationEnabled(true);
-        try { shutterSnd = new MediaActionSound(); shutterSnd.load(MediaActionSound.SHUTTER_CLICK); } catch (Exception e) { shutterSnd = null; }
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
+        loadClick();
         web.addJavascriptInterface(new Bridge(), "JejuFilm");
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -230,13 +234,50 @@ public class MainActivity extends Activity {
 
     /** 웹앱에서 부르는 기능: 사진·동영상을 사진첩에 저장 */
     private MediaActionSound shutterSnd;
+    private SoundPool clickPool;
+    private int clickId = 0;
+    private volatile boolean clickReady = false;
+
+    /** 폰 기본 카메라의 '찰칵' 소리 파일을 미디어 소리로 불러 둠 (볼륨 버튼으로 크기 조절) */
+    private void loadClick() {
+        String[] paths = {"/product/media/audio/ui/camera_click.ogg", "/system/product/media/audio/ui/camera_click.ogg",
+            "/system/media/audio/ui/camera_click.ogg", "/vendor/media/audio/ui/camera_click.ogg"};
+        try {
+            for (String p : paths) {
+                File f = new File(p);
+                if (!f.canRead()) continue;
+                clickPool = new SoundPool.Builder().setMaxStreams(2).setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build();
+                clickPool.setOnLoadCompleteListener((sp, id, status) -> { if (status == 0) clickReady = true; });
+                clickId = clickPool.load(p, 1);
+                return;
+            }
+        } catch (Exception e) { clickPool = null; }
+        try { shutterSnd = new MediaActionSound(); shutterSnd.load(MediaActionSound.SHUTTER_CLICK); } catch (Exception e) { shutterSnd = null; }
+    }
+
+    /** 무음·진동 모드인지 */
+    private boolean quietMode() {
+        try { AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            return am != null && am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL; } catch (Exception e) { return false; }
+    }
 
     class Bridge {
         // 폰 기본 카메라와 같은 '찰칵' 소리
         @JavascriptInterface
         public boolean shutter() {
+            // 무음·진동이면 소리 없이 끝냄
+            if (quietMode()) return true;
+            // 일반 모드: 같은 찰칵 소리를 미디어 볼륨으로 (볼륨 버튼으로 크기 조절)
+            try { if (clickPool != null && clickReady) { clickPool.play(clickId, 1f, 1f, 1, 0, 1f); return true; } } catch (Exception e) { }
+            // 소리 파일을 못 찾은 폰은 예전처럼 폰 기본 셔터 소리
             try { if (shutterSnd == null) { shutterSnd = new MediaActionSound(); shutterSnd.load(MediaActionSound.SHUTTER_CLICK); }
                 shutterSnd.play(MediaActionSound.SHUTTER_CLICK); return true; } catch (Exception e) { return false; }
+        }
+
+        // 무음·진동 모드면 true (타이머 삑 소리 등도 끔)
+        @JavascriptInterface
+        public boolean silent() { return quietMode();
         }
 
         // 마이로그 초대 글을 카톡 등으로 보내기

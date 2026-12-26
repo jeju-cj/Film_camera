@@ -715,3 +715,6 @@ body:has(.sheet.on) #deck.on:not(.drag){transform:scale(.94) translateY(6px);bor
 .lgMeRow b{flex:1;min-width:0;color:#fff;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lgMeRow i{font-style:normal;font-size:12.5px;color:#fff;padding:5px 12px;border-radius:999px;box-shadow:inset 0 0 0 1.5px #fff}
 .lgMeBtn{margin-top:10px;min-height:32px;padding:0 12px;border-radius:999px;box-shadow:inset 0 0 0 1.5px #fff;color:#fff;background:rgba(0,0,0,.35);font-size:12.5px;font-weight:500}
+/* 2.30.2 확인 창의 저장 버튼은 검정 글씨, 지우기만 빨간 글씨 */
+.selAsk .rw button:last-child{color:#000}
+.selAsk .rw button.del,.lgAsk .rw button.del{color:#e5372c}

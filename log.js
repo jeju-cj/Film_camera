@@ -172,7 +172,7 @@ function burl(b){ if (!(b instanceof Blob)) return ''; let u = blobUrls.get(b); 
 
 /* ── 탭 화면 ── */
 async function renderLog(){
-  const box = $('lgList'); if (!box) return;
+  const box = $('lgList'); if (!box) return; meName();
   if (!LG.trips.length) box.innerHTML = '<p class="lgEmpty">불러오는 중…</p>';
   await loadTrips();
   meName(); document.querySelectorAll('#lgSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f===LG.filter));

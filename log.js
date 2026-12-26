@@ -175,7 +175,7 @@ async function renderLog(){
   const box = $('lgList'); if (!box) return;
   if (!LG.trips.length) box.innerHTML = '<p class="lgEmpty">불러오는 중…</p>';
   await loadTrips();
-  document.querySelectorAll('#lgSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f===LG.filter));
+  meName(); document.querySelectorAll('#lgSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f===LG.filter));
   const shown = LG.trips.filter(t => LG.filter==='all' || (LG.filter==='mine' ? t.members.length<=1 : t.members.length>1));
   if (!shown.length){ box.innerHTML = `<div class="lgEmpty"><b>${LG.trips.length?'여기엔 아직 로그가 없어요':'첫 마이로그를 만들어 보세요'}</b><p>여행이나 하루를 하나의 로그로 묶고, 스튜디오 사진과 날짜·장소·메모를 올려요.${HAS_CLOUD?' 초대한 사람과 같이 쓸 수도 있어요.':''}</p></div>`; return; }
   const covers = await signed(shown.filter(t => t.where==='cloud').map(t => t.coverPath));
@@ -202,7 +202,7 @@ function closeTrip(){ $('lgv').classList.remove('on'); $('lgv').setAttribute('ar
 async function loadPosts(){
   const t = LG.cur; if (!t) return;
   if (t.where==='local'){ const ps = await lget('posts', 'trip', t.id);
-    LG.posts = ps.map(p => ({...p, mine:true, authorName:nick()||'나', urls:(p.photos||[]).map(burl), comments:[]})); }
+    LG.posts = ps.map(p => ({...p, up:p.created||p.at, mine:true, authorName:nick()||'나', urls:(p.photos||[]).map(burl), comments:[]})); }
   else { const sb = await cloud();
     const [{ data:ps }, { data:cs }, { data:ms }] = await Promise.all([
       sb.from('posts').select('*').eq('trip', t.id), sb.from('comments').select('*').eq('trip', t.id).order('created_at'), sb.from('members').select('uid,name,role').eq('trip', t.id)]);
@@ -210,9 +210,9 @@ async function loadPosts(){
     const urls = await signed((ps||[]).flatMap(p => p.photos||[]));
     const nm = u => { const m = (ms||[]).find(x => x.uid===u); return m && m.name; };
     (cs||[]).forEach(c => { c.author_name = nm(c.author) || c.author_name; });
-    let k = 0; LG.posts = (ps||[]).map(p => ({id:p.id, trip:p.trip, author:p.author, authorName:nm(p.author) || p.author_name, at:new Date(p.taken_at).getTime(), place:{name:p.place||'', area:p.area||'', addr:p.addr||'', lat:p.lat, lng:p.lng}, level:p.loc_level, memo:p.memo||'', filter:p.filter||'',
+    let k = 0; LG.posts = (ps||[]).map(p => ({id:p.id, trip:p.trip, author:p.author, authorName:nm(p.author) || p.author_name, at:new Date(p.taken_at).getTime(), up:new Date(p.created_at||p.taken_at).getTime(), place:{name:p.place||'', area:p.area||'', addr:p.addr||'', lat:p.lat, lng:p.lng}, level:p.loc_level, memo:p.memo||'', filter:p.filter||'',
       paths:p.photos||[], urls:(p.photos||[]).map(() => urls[k++]), mine:p.author===cloudMe(), comments:(cs||[]).filter(c => c.post===p.id)})); }
-  LG.posts.sort((a,b) => a.at-b.at);
+  LG.posts.sort((a,b) => (b.up||b.at)-(a.up||a.at));
 }
 function canWrite(t){ return t.where==='local' || t.role!=='read'; }
 function drawTrip(){
@@ -221,7 +221,7 @@ function drawTrip(){
   ps.forEach(p => p.urls.forEach((u, i) => { if (t.pick && coverKey(t, p, i)===t.pick) cover = u; }));
   const av = t.members.map(m => `<span class="lgAv" style="background:${colorOf(t,m.uid)}">${esc(initial(m.name))}</span>`).join('');
   const who = t.members.length>1 ? `${t.members.map(m => esc(m.name||'이름 없음')).join(' · ')}가 함께 쓰는 로그` : (t.where==='cloud'?'혼자 쓰는 중 · 공유로 초대할 수 있어요':'이 폰에만 저장된 로그');
-  let h = `<div class="lgHero">${cover?`<img src="${esc(cover)}" alt="">`:''}<div class="lgHt"><small>${esc(range(ps.map(p => p.at)) || fmtShort(t.created||Date.now()))}</small><h1>${esc(t.title)}</h1><div class="lgWho">${t.members.length>1?`<span class="lgAvs">${av}</span>`:''}<span>${who}</span></div></div></div>`;
+  let h = `<div class="lgHero">${cover?`<img src="${esc(cover)}" alt="">`:''}<div class="lgHt"><small>${esc(range(ps.map(p => p.at)) || fmtShort(t.created||Date.now()))}</small><h1>${esc(t.title)}</h1><div class="lgWho">${t.members.length>1?`<span class="lgAvs">${av}</span>`:''}<span>${who}</span></div>${t.where==='cloud'?`<button class="lgMeBtn" data-nick="1">내 이름 · ${esc(((t.members.find(m => m.uid===cloudMe())||{}).name)||nick()||'나')} 바꾸기</button>`:''}</div></div>`;
   const spots = new Set(ps.map(p => placeText(p.place)).filter(Boolean)).size;
   if (ps.length) h += `<p class="lgStat">${spots?`다녀간 곳 ${spots} · `:''}사진 ${ps.reduce((n,p) => n+p.urls.length, 0)} · 기록 ${ps.length}</p>`;
   if (!ps.length) h += `<div class="lgEmpty"><b>아직 기록이 없어요</b><p>${canWrite(t)?'아래 + 버튼으로 스튜디오 사진과 메모를 올려 보세요.':'보기만 할 수 있는 로그예요.'}</p></div>`;
@@ -435,11 +435,23 @@ async function uploadTrip(){
   }catch(e){ console.warn(e); prog('옮기지 못했어요. 이 폰의 로그는 그대로 있어요', 'err'); }
 }
 
+/* 내 이름 바꾸기: 혼자 쓰는 로그와 이미 들어간 함께 쓰는 로그 모두 */
+async function renameMe(after){
+  const me = LG.cur && LG.cur.members && LG.cur.members.find(m => m.uid===cloudMe());
+  const v = await ask('내 이름 바꾸기', [{k:'n', label:'로그에 보일 내 이름', value:(me && me.name) || nick(), max:12}], '저장'); if (!v || !v.n) return;
+  localStorage.setItem(NICK, v.n);
+  try{
+    if (HAS_CLOUD){ const sb = await cloud(); if (cloudMe()){ const r = await sb.from('members').update({name:v.n}).eq('uid', cloudMe()).select('trip'); if (r.error) throw r.error; } }
+    if (LG.cur){ await loadPosts(); drawTrip(); } meName(); renderLog(); if (after) after(); toast('이름을 바꿨어요');
+  }catch(err){ toast('바꾸지 못했어요. 잠시 뒤 다시 해 주세요'); }
+}
+function meName(){ const b = $('lgMeName'); if (b) b.textContent = nick() || '아직 없음'; }
+
 /* ── 화면 만들기 ── */
 function build(){
   const sec = document.createElement('section'); sec.id = 'log'; sec.className = 'scr';
   sec.innerHTML = `<div class="page"><div class="myHead"><h2 class="t">마이로그</h2><button class="lgJoin" id="lgJoin">${HAS_CLOUD?'초대 코드로 참여':''}</button></div>
-    <div class="lgSeg" id="lgSeg"><button data-f="all">전체</button><button data-f="mine">혼자 쓰는 로그</button><button data-f="shared">함께 쓰는 로그</button></div><div id="lgList"></div></div>
+    <button class="lgMeRow" id="lgMe" data-nick="1"><span>내 이름</span><b id="lgMeName"></b><i>바꾸기 ›</i></button><div class="lgSeg" id="lgSeg"><button data-f="all">전체</button><button data-f="mine">혼자 쓰는 로그</button><button data-f="shared">함께 쓰는 로그</button></div><div id="lgList"></div></div>
     <button class="addFab" id="lgNew" aria-label="새 마이로그"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>`;
   document.querySelector('#deck .tabs').appendChild(sec);
   const nb = document.createElement('button'); nb.dataset.s = 'log';
@@ -489,6 +501,7 @@ function build(){
 /* ── 이벤트 ── */
 function wire(){
   pvWire();
+  $('lgMe').onclick = () => renameMe();
   $('lgSeg').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; LG.filter = b.dataset.f; haptic('tick'); renderLog(); };
   $('lgList').onclick = e => { const b = e.target.closest('[data-id]'); if (b) openTrip(b.dataset.id); };
   $('lgNew').onclick = newTrip; $('lgJoin').onclick = () => joinTrip('');
@@ -505,7 +518,7 @@ function wire(){
   $('lgvBody').addEventListener('contextmenu', e => { if (e.target.closest('[data-pv]')) e.preventDefault(); });
   $('lgCvNo').onclick = () => { $('lgCvAsk').hidden = true; };
   $('lgCvYes').onclick = () => { $('lgCvAsk').hidden = true; setCover(LG.cvItem); };
-  $('lgvBody').addEventListener('click', e => {
+  $('lgvBody').addEventListener('click', e => { if (e.target.closest('.lgMeBtn')){ renameMe(); return; }
     const pv = e.target.closest('[data-pv]'); if (pv){ if (Date.now() - lpFired < 700) return; const p = LG.posts.find(x => x.id===pv.dataset.pv); if (p) openPv(p, +pv.dataset.i||0); return; }
     const gm = e.target.closest('[data-gm]'); if (gm){ const p = LG.posts.find(x => x.id===gm.dataset.gm); if (p) openExt(gopen(p.place)); return; }
     const ct = e.target.closest('[data-cmt]'); if (ct){ const l = ct.nextElementSibling; l.hidden = !l.hidden; if (!l.hidden) l.querySelector('input').focus(); return; }
@@ -564,9 +577,7 @@ function wire(){
     else if (id==='lshRen'){ const v = await ask('로그 이름 바꾸기', [{k:'t', label:'로그 이름', value:t.title, max:30}], '저장'); if (!v || !v.t) return;
       try{ if (t.where==='local') await lput('trips', {id:t.id, title:v.t, created:t.created, coverKey:t.pick||''}); else { const sb = await cloud(); const r = await sb.from('trips').update({title:v.t}).eq('id', t.id); if (r.error) throw r.error; }
         t.title = v.t; $('lgvTitle').textContent = v.t; drawTrip(); openShare(); }catch(err){ toast('바꾸지 못했어요'); } }
-    else if (id==='lshNick' || e.target.closest('[data-nick]')){ const me = t.members.find(m => m.uid===cloudMe());
-      const v = await ask('내 이름 바꾸기', [{k:'n', label:'같이 쓰는 사람에게 보일 이름', value:(me && me.name) || nick(), max:12}], '저장'); if (!v || !v.n) return; localStorage.setItem(NICK, v.n);
-      try{ const sb = await cloud(); const r = await sb.from('members').update({name:v.n}).eq('uid', cloudMe()); if (r.error) throw r.error; await loadPosts(); drawTrip(); openShare(); toast('이름을 바꿨어요'); }catch(err){ toast('바꾸지 못했어요'); } }
+    else if (id==='lshNick' || e.target.closest('[data-nick]')){ renameMe(() => openShare()); }
     else if (id==='lshDelT' || id==='lshLeave'){ const leave = id==='lshLeave';
       $('lgDelT').textContent = leave ? `'${t.title}' 로그에서 나갈까요? 다시 들어오려면 초대 코드가 필요해요.` : `'${t.title}' 로그를 통째로 지울까요?${t.where==='cloud'?' 같이 쓰는 사람의 기록과 사진도 모두 지워져요.':''} 스튜디오 사진은 그대로 남아요.`;
       $('lgDelYes').textContent = leave ? '나가기' : '지우기'; LG.delMode = leave ? 'leave' : 'trip'; closeShare(); $('lgDelAsk').hidden = false; }

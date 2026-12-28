@@ -718,3 +718,10 @@ body:has(.sheet.on) #deck.on:not(.drag){transform:scale(.94) translateY(6px);bor
 /* 2.30.2 확인 창의 저장 버튼은 검정 글씨, 지우기만 빨간 글씨 */
 .selAsk .rw button:last-child{color:#000}
 .selAsk .rw button.del,.lgAsk .rw button.del{color:#e5372c}
+/* 2.31 눈 오는 밤 촬영 가이드 */
+.sgSub{margin:4px 0 12px;color:var(--mute);font-size:13.5px}
+.sgL{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.sgL li{font-size:13.5px;color:var(--mute);line-height:1.5;padding-left:14px;position:relative}
+.sgL li::before{content:"";position:absolute;left:0;top:.6em;width:5px;height:5px;border-radius:50%;background:#fff}
+.sgL b{display:block;color:#fff;font-weight:600;font-size:14.5px}
+.sgNo{display:block;width:100%;min-height:44px;margin-top:6px;color:var(--mute);font-size:13.5px}

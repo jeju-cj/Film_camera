@@ -1,6 +1,6 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.30.2';
+const VERSION = '2.31.0';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {capPos:null,capFont:'pen',capColor:'auto',capShadow:'soft',cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,geo:true,auto:true,flash:false,exp:0,zoom:1,
@@ -104,7 +104,7 @@ function syncShoot(){
   $('rMix').value = Math.round(effMix()*100); $('rGrain').value = Math.round(S.grainK*100);
   fit();
 }
-function pickCam(i){ const c = CAMS[i]; S.cam = i; S.date = c.date; S.leak = c.leak>0; S.border = c.border!=='none'; S.cap = !!c.cap; S.lcd = !!c.lcd; savePref(); refreshSample(); }
+function pickCam(i, quiet){ const c = CAMS[i]; S.cam = i; snowMode(c.id==='snownight', quiet); S.date = c.date; S.leak = c.leak>0; S.border = c.border!=='none'; S.cap = !!c.cap; S.lcd = !!c.lcd; savePref(); refreshSample(); }
 let tagT;
 function showTag(){ const t = $('camtag'); t.innerHTML = nameH(C()); t.classList.remove('hide'); clearTimeout(tagT); tagT = setTimeout(() => t.classList.add('hide'), 1400); }
 /* 카메라 바꿀 때 이전 화면이 녹아 사라지게 */
@@ -117,6 +117,27 @@ function swapCam(i){
   requestAnimationFrame(() => requestAnimationFrame(() => { g.classList.add('fade'); g.style.opacity = 0; g.style.filter = 'blur(10px)'; }));
 }
 
+/* 눈 오는 밤: 고르면 눈 촬영 세팅(2배 줌·노출 -1·플래시·셔터 1/60초)이 들어가고, 다른 카메라로 바꾸면 원래대로 */
+const SNOWG = 'filmcam-snowguide-off';
+function snowMode(on, quiet){
+  if (on && !S.snowPrev){ S.snowPrev = {zoom:S.zoom, exp:S.exp, flash:S.flash}; S.zoom = 2; S.exp = -1; S.flash = true; $('zr').value = 2; }
+  else if (!on && S.snowPrev){ Object.assign(S, S.snowPrev); S.snowPrev = null; $('zr').value = S.zoom; }
+  hwShutter(on);
+  if (on && !quiet && !localStorage.getItem(SNOWG)) setTimeout(() => $('snowG').classList.add('on'), 250);
+}
+/* 셔터 1/60초: 폰 카메라가 수동 노출을 받아 주면 넣고, 밝기는 감도(ISO)로 맞춤 */
+async function hwShutter(on){
+  try{ const t = stream?.getVideoTracks()[0]; if (!t || !t.getCapabilities) return;
+    const c = t.getCapabilities(), st = t.getSettings ? t.getSettings() : {};
+    if (on){
+      if (!c.exposureTime || !(c.exposureMode||[]).includes('manual')){ S.hwShut = false; return; }
+      const et = Math.min(c.exposureTime.max, Math.max(c.exposureTime.min, 10000/60)), adv = {exposureMode:'manual', exposureTime:et};
+      if (c.iso){ let iso = st.iso && st.exposureTime ? st.iso*(st.exposureTime/et) : 800; adv.iso = Math.round(Math.min(c.iso.max, Math.max(c.iso.min, iso))); }
+      await t.applyConstraints({advanced:[adv]}); S.hwShut = true;
+    } else if (S.hwShut){ S.hwShut = false; await t.applyConstraints({advanced:[{exposureMode:'continuous'}]}); }
+  }catch(e){ S.hwShut = false; }
+}
+
 /* 카메라 켜기 */
 const vid = $('vid'); let stream = null;
 async function startCam(){
@@ -125,7 +146,7 @@ async function startCam(){
     if (!navigator.mediaDevices?.getUserMedia) throw 0;
     stream?.getTracks().forEach(t => t.stop());
     stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:S.facing,width:{ideal:1920},height:{ideal:1080}},audio:false});
-    vid.srcObject = stream; await vid.play(); S.live = true; $('srcs').hidden = true;
+    vid.srcObject = stream; await vid.play(); S.live = true; $('srcs').hidden = true; S.hwShut = false; if (C().id==='snownight') hwShutter(true);
   }catch(e){ S.live = false; $('srcs').hidden = false; if (!S.img) useSample('day'); }
 }
 function stopCam(){ stream?.getTracks().forEach(t => t.stop()); stream = null; S.live = false; }
@@ -746,6 +767,8 @@ $('rMix').addEventListener('input', e => { S.mix = e.target.value/100; S.mixSet 
 $('rGrain').addEventListener('input', e => { S.grainK = e.target.value/100; savePref(); });
 $('yearSeg').addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (!b) return; S.year = b.dataset.y; savePref(); syncShoot(); });
 $('capText').addEventListener('input', () => { fit(); savePref(); });
+$('snowOk').onclick = () => $('snowG').classList.remove('on');
+$('snowNo').onclick = () => { localStorage.setItem(SNOWG, '1'); $('snowG').classList.remove('on'); toast('다음부터 가이드를 띄우지 않아요'); };
 document.querySelectorAll('.sheet').forEach(s => { s.addEventListener('click', e => { if (e.target===s) s.classList.remove('on'); });
   const gb = s.querySelector('.gb'); let y0 = null; gb.addEventListener('pointerdown', e => { y0 = e.clientY; gb.setPointerCapture(e.pointerId); });
   gb.addEventListener('pointerup', e => { if (y0!==null && e.clientY-y0>40 || Math.abs(e.clientY-(y0||0))<6) s.classList.remove('on'); y0 = null; }); });
@@ -897,7 +920,7 @@ window.__appBack = () => {
   ['brk','auto','snd','geo'].forEach(k => { if (typeof pf[k]==='boolean') S[k] = pf[k]; });
   if (pf.geoV !== 2) S.geo = true; /* 2.26: 찍을 때 위치 담기를 기본으로 켜요 */
   if (pf.mixV===2){ if (typeof pf.mix==='number') S.mix = pf.mix; S.mixSet = !!pf.mixSet; } /* 예전 저장값(100%)은 한 번만 새 기본 70%로 */ if (typeof pf.grainK==='number') S.grainK = pf.grainK; if (['now','2003','1999'].includes(pf.year)) S.year = pf.year;
-  pickCam(ci>=0?ci:0);
+  pickCam(ci>=0?ci:0, true);
   $('curcam').innerHTML = camIco(C());
   if (!R1){ $('srcs').hidden = false; $('srcNote').textContent = '이 기기에선 필름 효과를 그릴 수 없어요. 크롬 최신 버전으로 열어 주세요.'; }
   refreshSample(); syncShoot();

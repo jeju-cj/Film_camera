@@ -177,7 +177,9 @@ final class NativeCam {
             long t0 = System.currentTimeMillis();
             while (System.currentTimeMillis() - t0 < (star ? 700 : 1300) && !cancel) Thread.sleep(50);
             ses.stopRepeating();
-            Thread.sleep(150);
+            Thread.sleep(300);
+            yr.setOnImageAvailableListener(null, null);
+            for (int k = 0; k < 6; k++) { Image im0 = yr.acquireLatestImage(); if (im0 == null) break; im0.close(); }
             if (cancel) return "{\"ok\":false,\"err\":\"cancel\"}";
             TotalCaptureResult mr = last[0];
             long etM = 33_000_000L; int isoM = 400; float fdist = 0;

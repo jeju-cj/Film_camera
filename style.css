@@ -741,3 +741,4 @@ body:has(.sheet.on) #deck.on:not(.drag){transform:scale(.94) translateY(6px);bor
 .rxPick button:active{transform:scale(1.35)}
 .lgLkW{flex-basis:100%;color:var(--mute);font-size:12px}
 @keyframes rxIn{from{opacity:0;transform:translateY(8px) scale(.8)}}
+.lgAct .rxRow{order:1}.lgAct .lgCmT{order:2}.lgAct .lgLkW{order:3;margin-top:-6px}

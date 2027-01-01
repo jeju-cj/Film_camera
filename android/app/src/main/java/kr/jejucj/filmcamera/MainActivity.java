@@ -46,6 +46,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> pending;
     private PermissionRequest camReq;
+    private NativeCam ncam;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -62,6 +63,7 @@ public class MainActivity extends Activity {
         s.setGeolocationEnabled(true);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         loadClick();
+        ncam = new NativeCam(this);
         web.addJavascriptInterface(new Bridge(), "JejuFilm");
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -262,7 +264,41 @@ public class MainActivity extends Activity {
             return am != null && am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL; } catch (Exception e) { return false; }
     }
 
+    private void toWeb(String json) {
+        runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.__nat&&window.__nat(" + json + ")", null); });
+    }
+
     class Bridge {
+        // 폰 카메라가 허락하는 값 (별 모드·프로 모드용)
+        @JavascriptInterface
+        public String camInfo() {
+            if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return "{\"ok\":false,\"perm\":false}";
+            return ncam.info();
+        }
+
+        // 폰 카메라로 직접 찍기 (웹 카메라를 먼저 끈 뒤에 불러요)
+        @JavascriptInterface
+        public boolean nativeShot(String json) {
+            if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return false;
+            try {
+                org.json.JSONObject p = new org.json.JSONObject(json);
+                return ncam.shoot(p, new NativeCam.Out() {
+                    public void progress(String j) { toWeb(j); }
+                    public void done(String j) { toWeb(j.substring(0, j.length() - 1) + ",\"end\":true}"); }
+                });
+            } catch (Exception e) { return false; }
+        }
+
+        @JavascriptInterface
+        public void nativeCancel() { ncam.cancel(); }
+
+        // 찍은 사진을 웹으로 (한 번만 가져갈 수 있어요)
+        @JavascriptInterface
+        public String takeShot(String id) {
+            byte[] b = ncam.take(id);
+            return b == null ? "" : Base64.encodeToString(b, Base64.NO_WRAP);
+        }
+
         // 폰 기본 카메라와 같은 '찰칵' 소리
         @JavascriptInterface
         public boolean shutter() {

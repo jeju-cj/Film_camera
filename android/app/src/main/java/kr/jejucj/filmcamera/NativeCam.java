@@ -205,7 +205,7 @@ final class NativeCam {
             } else if (star) {
                 et = Math.min(etMax, 8_000_000_000L);
                 iso = et >= 2_000_000_000L ? 1600 : 3200;
-                frames = (int) Math.max(6, Math.min(48, Math.ceil(24e9 / et)));
+                frames = (int) Math.max(6, Math.min(et < 500_000_000L ? 96 : 48, Math.ceil(24e9 / et)));
                 target = 0.015;
             } else {
                 // 밤 자동: 가운데 밝기를 90 정도로 올리는 데 필요한 빛을 여러 장으로 나눠 모아요 (손에 들고 찍어도 되게 한 장은 1/5초까지)

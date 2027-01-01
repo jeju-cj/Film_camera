@@ -44,7 +44,6 @@ function drawVals(){
     return `<button data-k="${k}" aria-pressed="${dialK===k}"><small>${NAMES[k]}</small><b>${it.l}</b></button>`; }).join('');
   const c = caps();
   $('proRaw').hidden = !(S.mode==='pro' && c && c.raw); $('proRaw').setAttribute('aria-pressed', !!P.raw);
-  $('proNote').textContent = c ? `이 폰 셔터 ${fmtEt(c.etMin)}~${fmtEt(c.etMax)} · ISO ${c.isoMin}~${c.isoMax}` : '카메라 정보를 읽는 중이에요';
 }
 function openDial(k){
   if (dialK===k){ dialK = null; $('proR').hidden = true; drawVals(); return; }
@@ -92,7 +91,7 @@ function enter(m){
   if (m==='star'){
     const i = CAMS.findIndex(c => c.id==='starlight');
     if (i>=0 && CAMS[S.cam].id!=='starlight'){ NT.starPrev = S.cam; pickCam(i, true); $('curcam').innerHTML = camIco(C()); showTag(); }
-    const c = caps(), et = c ? Math.min(c.etMax, 8) : 1, n = Math.max(6, Math.min(48, Math.ceil(24/et)));
+    const c = caps(), et = c ? Math.min(c.etMax, 8) : 1, n = Math.max(6, Math.min(et < .5 ? 96 : 48, Math.ceil(24/et)));
     $('starPlan').textContent = `한 장 ${fmtEt(et)} × ${n}장 · 약 ${Math.round(n*et + n*0.3 + 3)}초`;
   } else if (NT.starPrev!=null){ pickCam(NT.starPrev, true); NT.starPrev = null; $('curcam').innerHTML = camIco(C()); showTag(); }
   if (m==='pro') drawVals();

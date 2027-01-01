@@ -8,7 +8,7 @@ const HAS = !!(A && typeof A.nativeShot === 'function' && typeof A.camInfo === '
 const PK = 'filmcam-pro';
 const P = Object.assign({iso:0, et:0, ev:0, focus:'af', wb:'auto', raw:false}, (() => { try{ return JSON.parse(localStorage.getItem(PK)) || {}; }catch(e){ return {}; } })());
 const savePro = () => { try{ localStorage.setItem(PK, JSON.stringify(P)); }catch(e){} };
-const NT = {info:null, busy:false, dark:false, darkN:0, off:false, last:null, starPrev:null, t:0};
+const NT = {info:null, busy:false, dark:false, darkN:0, off:false, last:null, st:false, t:0};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function caps(){
@@ -75,7 +75,7 @@ async function previewPro(){
       adv.exposureMode = 'continuous';
       if (c.exposureCompensation) adv.exposureCompensation = Math.max(c.exposureCompensation.min, Math.min(c.exposureCompensation.max, S.mode==='pro' ? P.ev : 0));
     }
-    if (c.focusMode && S.mode!=='photo'){ const inf = S.mode==='star' || P.focus==='inf';
+    if (c.focusMode && (S.mode==='pro' || starOn())){ const inf = starOn() || P.focus==='inf';
       if (inf && c.focusMode.includes('manual') && c.focusDistance){ adv.focusMode = 'manual'; adv.focusDistance = c.focusDistance.max; }
       else if (c.focusMode.includes('continuous')) adv.focusMode = 'continuous'; }
     await t.applyConstraints({advanced:[adv]});
@@ -83,19 +83,21 @@ async function previewPro(){
 }
 
 /* ── 모드 바꾸기 ── */
-function enter(m){
-  $('pro').hidden = m!=='pro'; $('star').hidden = m!=='star';
-  document.querySelector('#shoot .zoom').hidden = m==='pro' || m==='star';
-  $('proRaw').hidden = true; dialK = null; $('proR').hidden = true;
-  if ((m==='pro' || m==='star') && S.facing==='user'){ S.facing = 'environment'; startCam().then(wake); }
-  if (m==='star'){
-    const i = CAMS.findIndex(c => c.id==='starlight');
-    if (i>=0 && CAMS[S.cam].id!=='starlight'){ NT.starPrev = S.cam; pickCam(i, true); $('curcam').innerHTML = camIco(C()); showTag(); }
-    const c = caps(), et = c ? Math.min(c.etMax, 8) : 1, n = Math.max(6, Math.min(et < .5 ? 96 : 48, Math.ceil(24/et)));
-    $('starPlan').textContent = `한 장 ${fmtEt(et)} × ${n}장 · 약 ${Math.round(n*et + n*0.3 + 3)}초`;
-  } else if (NT.starPrev!=null){ pickCam(NT.starPrev, true); NT.starPrev = null; $('curcam').innerHTML = camIco(C()); showTag(); }
-  if (m==='pro') drawVals();
+const starOn = () => HAS && S.mode==='photo' && C().id==='starlight' && !!caps();
+function sync(){
+  const st = starOn(); if (st!==NT.st){ NT.st = st; previewPro(); }
+  $('pro').hidden = S.mode!=='pro'; $('star').hidden = !st;
+  document.querySelector('#shoot .zoom').hidden = S.mode==='pro' || st;
+  $('shut').classList.toggle('star', st);
+  if (st){ const c = caps(), et = Math.min(c.etMax, 8), n = Math.max(6, Math.min(et < .5 ? 96 : 48, Math.ceil(24/et)));
+    $('starPlan').textContent = `찍는 데 약 ${Math.round(n*et + n*0.3 + 3)}초 걸려요`; }
   nightChip();
+}
+function enter(m){
+  $('proRaw').hidden = true; dialK = null; $('proR').hidden = true;
+  if (m==='pro' && S.facing==='user'){ S.facing = 'environment'; startCam().then(wake); }
+  if (m==='pro') drawVals();
+  sync();
   previewPro();
 }
 
@@ -106,6 +108,7 @@ function lum(){
     const d = x.getImageData(0, 0, 24, 24).data; let s = 0; for (let i=0; i<d.length; i+=4) s += .2126*d[i] + .7152*d[i+1] + .0722*d[i+2]; return s / (d.length/4); }catch(e){ return -1; }
 }
 function tickDark(){
+  if (HAS && !S.deck) sync();
   if (!HAS || document.hidden || S.deck || NT.busy || S.mode!=='photo' || S.facing==='user'){ nightChip(); return; }
   const v = lum(); if (v < 0) return;
   if (v < 40) NT.darkN = Math.min(3, NT.darkN+1); else if (v > 62) NT.darkN = Math.max(0, NT.darkN-1);
@@ -115,7 +118,7 @@ function tickDark(){
 }
 function nightChip(){
   const ch = $('nightChip'); if (!ch) return;
-  const on = HAS && S.mode==='photo' && NT.dark && !NT.off && !NT.busy && caps();
+  const on = HAS && S.mode==='photo' && NT.dark && !NT.off && !NT.busy && caps() && C().id!=='starlight';
   ch.hidden = !on && !(NT.last && S.mode==='photo' && NT.lastShow > Date.now());
   if (NT.last && NT.lastShow > Date.now()) ch.querySelector('span').textContent = `방금 ${fmtEt(NT.last.et)} · ISO ${NT.last.iso} · ${NT.last.frames}장 겹침 · 프로에서 고치기 ›`;
   else ch.querySelector('span').textContent = '어두워서 밤 촬영으로 찍어요';
@@ -123,7 +126,8 @@ function nightChip(){
 
 /* ── 폰 카메라로 찍기 ── */
 function want(){ if (!HAS || S.mode==='video' || S.mode==='cut') return null;
-  if (S.mode==='pro' || S.mode==='star') return S.mode;
+  if (S.mode==='pro') return 'pro';
+  if (starOn() && S.facing!=='user') return 'star';
   if (S.mode==='photo' && NT.dark && !NT.off && S.facing!=='user' && caps()) return 'night';
   return null; }
 async function shoot(mode){
@@ -176,8 +180,8 @@ function ring(f){ const c = $('natRing'); if (c) c.style.strokeDashoffset = Stri
 
 /* ── 연결 ── */
 function init(){
-  if (!HAS){ document.querySelectorAll('#modes [data-m="pro"],#modes [data-m="star"]').forEach(b => b.remove()); return; }
-  document.querySelectorAll('#modes [data-m="pro"],#modes [data-m="star"]').forEach(b => b.hidden = false);
+  if (!HAS){ document.querySelectorAll('#modes [data-m="pro"]').forEach(b => b.remove()); return; }
+  document.querySelectorAll('#modes [data-m="pro"]').forEach(b => b.hidden = false);
   $('proV').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) openDial(b.dataset.k); });
   $('proTrack').addEventListener('scroll', onRuler, {passive:true});
   $('proTrack').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; const tr = $('proTrack'); tr.scrollTo({left:b.offsetLeft - tr.clientWidth/2 + b.offsetWidth/2, behavior:'smooth'}); });
@@ -190,6 +194,6 @@ function init(){
   });
   setInterval(tickDark, 1200);
 }
-window.NATIVE = {want, shoot, enter, has:() => HAS, caps};
+window.NATIVE = {want, shoot, enter, sync, has:() => HAS, caps};
 if (document.readyState==='loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

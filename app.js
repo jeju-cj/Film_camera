@@ -1,6 +1,6 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.33.1';
+const VERSION = '2.33.2';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {capPos:null,capFont:'pen',capColor:'auto',capShadow:'soft',cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,geo:true,auto:true,flash:false,exp:0,zoom:1,
@@ -99,7 +99,7 @@ function syncShoot(){
   const tb = $('timb'); tb.hidden = !S.timer; tb.textContent = S.timer;
   $('zl').textContent = (+S.zoom).toFixed(1).replace('.0','')+'x'; $('mm').textContent = Math.round(26*S.zoom)+'mm';
   document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m===S.mode));
-  const sh = $('shut'); sh.classList.toggle('vid', S.mode==='video'); sh.classList.toggle('cut', S.mode==='cut'); sh.classList.toggle('star', S.mode==='star');
+  const sh = $('shut'); sh.classList.toggle('vid', S.mode==='video'); sh.classList.toggle('cut', S.mode==='cut'); if (window.NATIVE) window.NATIVE.sync();
   document.querySelectorAll('#yearSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.y===S.year));
   $('rMix').value = Math.round(effMix()*100); $('rGrain').value = Math.round(S.grainK*100);
   fit();

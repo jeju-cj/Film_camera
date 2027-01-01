@@ -120,9 +120,9 @@ const CAMS=[
   ic:['phone','#222','#444'],f:'pure',a:3/4,vig:0,flash:0,soft:0,leak:0,date:false,border:'none'},
  // 겨울 시즌: 눈 풍경 전용 (season:'winter' → 눈 결정 뱃지)
  {id:'starlight',tag:'starry night',night:1,theme:'밤하늘',n:'백록담 별빛',sp:'천체용 슬라이드 필름 · 맑은 밤하늘',mood:'분화구 능선 위로 은하수가 쏟아지던 밤.',
-  desc:'천체 사진가들이 즐겨 쓰던 슬라이드 필름 자료로 계산했어요. 긴 노출에도 색이 덜 틀어져서 하늘은 까맣게 가라앉고 별은 하얗게 또렷해요. 별이 번지지 않게 빛 번짐과 흐림은 넣지 않았고, 입자는 별처럼 보이지 않게 아주 옅게 넣었어요.',best:'별 · 은하수 · 맑은 밤 산',
+  desc:'천체 사진가들이 즐겨 쓰던 슬라이드 필름 자료로 계산했어요. 긴 노출에도 색이 덜 틀어지고, 어두운 밤하늘은 깊은 남색으로 살짝 띄워서 별이 하얗게 또렷해요. 별이 번지지 않게 빛 번짐과 흐림은 넣지 않았고, 입자는 별처럼 보이지 않게 아주 옅게 넣었어요.',best:'별 · 은하수 · 맑은 밤 산',
   ic:['slr','#1b2233','#e8d48a'],f:'cool',a:2/3,vig:.14,flash:0,soft:0,leak:0,date:false,border:'none',
-  look:{row:18,vig:.14,grain:[.008,900,0]},bars:{warm:.2,sat:.55,con:.8,grain:.1,glow:0,vig:.3,flash:0}},
+  look:{row:18,vig:.1,grain:[.008,900,0],toe:.5,blk:[.018,.026,.055]},bars:{warm:.2,sat:.55,con:.8,grain:.1,glow:0,vig:.3,flash:0}},
  {id:'snowday',tag:'winter day',season:'winter',theme:'겨울 시즌',n:'한라산 눈꽃산행',sp:'인물용 컬러 필름 · 넉넉한 노출',mood:'눈꽃 터널을 지나 윗세오름까지, 숨이 하얗던 날.',
   desc:'눈은 노출계가 회색으로 읽어서 그대로 찍으면 칙칙해져요. 그래서 맑은 날 눈 사진에 가장 많이 쓰는 인물용 컬러 필름을 한두 칸 넉넉히 노출해 스캔하는 방식으로 계산했어요. 눈은 포근한 크림빛, 그늘은 부드럽고 얼굴은 따뜻하게 나와요.',best:'눈 산행 · 설경 · 인물',
   ic:['range','#efe9df','#5d6b78'],f:'warm',a:2/3,vig:.08,flash:0,soft:.02,leak:0,date:false,border:'none',

@@ -1,6 +1,6 @@
 // 그해, 제주 앱 본체: 촬영, 4컷, 동영상, 카메라 고르기, 스튜디오
 {
-const VERSION = '2.32.1';
+const VERSION = '2.33.0';
 const $ = i => document.getElementById(i);
 const APP = window.JejuFilm || null; // 안드로이드 앱 안에서만 있는 기능(사진첩 저장, 진동)
 const S = {capPos:null,capFont:'pen',capColor:'auto',capShadow:'soft',cam:0,date:true,cap:false,leak:true,border:false,lcd:false,brk:true,snd:true,geo:true,auto:true,flash:false,exp:0,zoom:1,
@@ -99,7 +99,7 @@ function syncShoot(){
   const tb = $('timb'); tb.hidden = !S.timer; tb.textContent = S.timer;
   $('zl').textContent = (+S.zoom).toFixed(1).replace('.0','')+'x'; $('mm').textContent = Math.round(26*S.zoom)+'mm';
   document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m===S.mode));
-  const sh = $('shut'); sh.classList.toggle('vid', S.mode==='video'); sh.classList.toggle('cut', S.mode==='cut');
+  const sh = $('shut'); sh.classList.toggle('vid', S.mode==='video'); sh.classList.toggle('cut', S.mode==='cut'); sh.classList.toggle('star', S.mode==='star');
   document.querySelectorAll('#yearSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.y===S.year));
   $('rMix').value = Math.round(effMix()*100); $('rGrain').value = Math.round(S.grainK*100);
   fit();
@@ -353,6 +353,7 @@ async function runCut(){
 }
 async function shoot(){
   if (S.mode==='video') return S.rec ? stopRec() : startRec();
+  const nm = window.NATIVE && window.NATIVE.want(); if (nm) return window.NATIVE.shoot(nm);
   if (S.busy) return; S.busy = true;
   try{
     if (S.mode==='cut'){ await runCut(); return; }
@@ -375,7 +376,7 @@ function startRec(){
   S.recT = setInterval(() => { const s = Math.floor((Date.now()-t1)/1000); $('recT').textContent = `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; if (s>=60) stopRec(); }, 250);
 }
 function stopRec(){ const mr = S.rec; S.rec = null; haptic('confirm'); try{ mr && mr.state!=='inactive' && mr.stop() }catch(e){} }
-function setMode(m){ if (m===S.mode) return; if (S.rec) stopRec(); S.mode = m; haptic('tick'); syncShoot(); }
+function setMode(m){ if (m===S.mode) return; if (S.rec) stopRec(); S.mode = m; haptic('tick'); syncShoot(); if (window.NATIVE) window.NATIVE.enter(m); }
 
 /* 아래에서 올라오는 화면 */
 function openDeck(tab){
@@ -941,4 +942,6 @@ async function checkUpdate(){
 checkUpdate(); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 /* 마이로그(log.js)에서 쓰는 것들 */
 window.APPX = {$, S, APP, toast, haptic, prog, camName, shotCam, openDeck, setTab, dbPut, renderMy, setThumb, closeSheets};
+/* 프로·별 모드(pro.js)에서 쓰는 것들 */
+window.APPN = {$, S, vid, get stream(){ return stream; }, startCam, stopCam, wake, develop, flyToThumb, toast, click, haptic, countdown, blinkFx, pickCam, C, camIco, showTag, setMode};
 }

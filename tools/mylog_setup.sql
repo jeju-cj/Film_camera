@@ -193,24 +193,25 @@ create policy "studio add" on storage.objects for insert to authenticated
   with check (bucket_id = 'studio' and (storage.foldername(name))[1] = auth.uid()::text);
 create policy "studio delete" on storage.objects for delete to authenticated
   using (bucket_id = 'studio' and (storage.foldername(name))[1] = auth.uid()::text);
-create table if not exists public.likes (
+create table if not exists public.reactions (
   post uuid not null references public.posts on delete cascade,
   trip uuid not null references public.trips on delete cascade,
   uid uuid not null default auth.uid() references auth.users on delete cascade,
+  emoji text not null check (emoji in ('❤️','👍','😂','😮','🥹','🔥')),
   created_at timestamptz not null default now(),
-  primary key (post, uid)
+  primary key (post, uid, emoji)
 );
-create index if not exists likes_trip on public.likes (trip);
-alter table public.likes enable row level security;
-revoke all on public.likes from anon, authenticated;
-grant select, insert, delete on public.likes to authenticated;
-drop policy if exists "likes read" on public.likes;
-drop policy if exists "likes add" on public.likes;
-drop policy if exists "likes remove" on public.likes;
-create policy "likes read" on public.likes for select to authenticated using (public.is_member(trip));
-create policy "likes add" on public.likes for insert to authenticated
-  with check (uid = auth.uid() and public.is_member(trip) and exists (select 1 from public.posts p where p.id = post and p.trip = likes.trip));
-create policy "likes remove" on public.likes for delete to authenticated using (uid = auth.uid());
+create index if not exists reactions_trip on public.reactions (trip);
+alter table public.reactions enable row level security;
+revoke all on public.reactions from anon, authenticated;
+grant select, insert, delete on public.reactions to authenticated;
+drop policy if exists "reactions read" on public.reactions;
+drop policy if exists "reactions add" on public.reactions;
+drop policy if exists "reactions remove" on public.reactions;
+create policy "reactions read" on public.reactions for select to authenticated using (public.is_member(trip));
+create policy "reactions add" on public.reactions for insert to authenticated
+  with check (uid = auth.uid() and public.is_member(trip) and exists (select 1 from public.posts p where p.id = post and p.trip = reactions.trip));
+create policy "reactions remove" on public.reactions for delete to authenticated using (uid = auth.uid());
 do $$ begin
-  begin alter publication supabase_realtime add table public.likes; exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.reactions; exception when duplicate_object then null; end;
 end $$;

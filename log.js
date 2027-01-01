@@ -206,14 +206,14 @@ async function loadPosts(){
   else { const sb = await cloud();
     const [{ data:ps }, { data:cs }, { data:ms }, lk] = await Promise.all([
       sb.from('posts').select('*').eq('trip', t.id), sb.from('comments').select('*').eq('trip', t.id).order('created_at'), sb.from('members').select('uid,name,role').eq('trip', t.id),
-      sb.from('likes').select('post,uid').eq('trip', t.id)]);
+      sb.from('reactions').select('post,uid,emoji,created_at').eq('trip', t.id).order('created_at')]);
     LG.likesOn = !lk.error; const ls = lk.data || [];
     if (ms) t.members = ms.sort((a,b) => (a.uid===t.owner?-1:0)-(b.uid===t.owner?-1:0));
     const urls = await signed((ps||[]).flatMap(p => p.photos||[]));
     const nm = u => { const m = (ms||[]).find(x => x.uid===u); return m && m.name; };
     (cs||[]).forEach(c => { c.author_name = nm(c.author) || c.author_name; });
     let k = 0; LG.posts = (ps||[]).map(p => ({id:p.id, trip:p.trip, author:p.author, authorName:nm(p.author) || p.author_name, at:new Date(p.taken_at).getTime(), up:new Date(p.created_at||p.taken_at).getTime(), place:{name:p.place||'', area:p.area||'', addr:p.addr||'', lat:p.lat, lng:p.lng}, level:p.loc_level, memo:p.memo||'', filter:p.filter||'',
-      paths:p.photos||[], urls:(p.photos||[]).map(() => urls[k++]), mine:p.author===cloudMe(), comments:(cs||[]).filter(c => c.post===p.id), likes:ls.filter(l => l.post===p.id).map(l => l.uid)})); }
+      paths:p.photos||[], urls:(p.photos||[]).map(() => urls[k++]), mine:p.author===cloudMe(), comments:(cs||[]).filter(c => c.post===p.id), likes:ls.filter(l => l.post===p.id).map(l => ({uid:l.uid, e:l.emoji}))})); }
   LG.posts.sort((a,b) => (b.up||b.at)-(a.up||a.at));
 }
 function canWrite(t){ return t.where==='local' || t.role!=='read'; }
@@ -232,8 +232,7 @@ function drawTrip(){
     const c = colorOf(t, p.author);
     const ph = p.urls.length===1 ? `<img class="lgPh1" src="${esc(p.urls[0])}" alt="사진 크게 보기" loading="lazy" data-pv="${p.id}" data-i="0">` : p.urls.length ? `<div class="lgPhs">${p.urls.map((u,i) => `<img src="${esc(u)}" alt="사진 크게 보기" loading="lazy" data-pv="${p.id}" data-i="${i}">`).join('')}</div>` : '';
     const map = '';
-    const liked = (p.likes||[]).includes(cloudMe()), lw = (p.likes||[]).map(u => nameIn(t, u)).filter(Boolean);
-    const hr = t.where==='cloud' && LG.likesOn ? `<button class="lgLk${liked?' on':''}" data-lk="${p.id}" aria-pressed="${liked}" aria-label="좋아요"><svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.5 8 3.6 4.5 7.1 4.5c2 0 3.6 1.1 4.9 2.9 1.3-1.8 2.9-2.9 4.9-2.9 3.5 0 5.6 3.5 4.4 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg><span>${lw.length||''}</span></button>${lw.length?`<small class="lgLkW">${esc(lw.join(', '))}</small>`:''}` : '';
+    const hr = t.where==='cloud' && LG.likesOn ? reactHtml(t, p) : '';
     const cm = t.where==='cloud' ? `<div class="lgCm" data-cm="${p.id}"><div class="lgAct">${hr}<button class="lgCmT" data-cmt="${p.id}">${p.comments.length?`댓글 ${p.comments.length}`:'댓글 달기'}</button></div><div class="lgCmL" hidden>${p.comments.map(x => `<p><b style="color:${colorOf(t,x.author)}">${esc(x.author_name||'')}</b> ${esc(x.body)}</p>`).join('')}<form data-cmf="${p.id}"><input maxlength="300" placeholder="댓글을 남겨요" aria-label="댓글"><button>올리기</button></form></div></div>` : '';
     h += `<article class="lgPost" data-pid="${p.id}"><div class="lgPh"><span class="lgAv" style="background:${c}">${esc(initial(p.authorName))}</span><b>${esc(p.authorName||'')}</b><span>${fmtTime(p.at)}${placeText(p.place)?` · ${esc(placeText(p.place))}`:''}</span>${p.mine || t.mine?`<button class="lgDel" data-del="${p.id}" aria-label="이 기록 지우기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>`:''}</div>
       ${ph}${p.memo?`<p class="lgMemo">${esc(p.memo)}</p>`:''}${map}${p.filter?`<small class="lgMeta">필터 ${esc(p.filter)}</small>`:''}${cm}</article>`; });
@@ -259,7 +258,7 @@ function listen(id){ unlisten(); if (!LG.sb) return;
   LG.chan = LG.sb.channel('log-'+id)
     .on('postgres_changes', {event:'*', schema:'public', table:'posts', filter:`trip=eq.${id}`}, () => refreshSoon())
     .on('postgres_changes', {event:'*', schema:'public', table:'comments', filter:`trip=eq.${id}`}, () => refreshSoon())
-    .on('postgres_changes', {event:'*', schema:'public', table:'likes', filter:`trip=eq.${id}`}, () => refreshSoon())
+    .on('postgres_changes', {event:'*', schema:'public', table:'reactions', filter:`trip=eq.${id}`}, () => refreshSoon())
     .subscribe(); }
 function unlisten(){ if (LG.chan && LG.sb){ LG.sb.removeChannel(LG.chan); } LG.chan = null; }
 let rT = 0; function refreshSoon(){ clearTimeout(rT); rT = setTimeout(async () => { if (!LG.cur) return; const y = $('lgvBody').scrollTop; await loadPosts(); drawTrip(); $('lgvBody').scrollTop = y; }, 500); }
@@ -454,16 +453,26 @@ async function renameMe(after){
 }
 /* 좋아요: 누르면 바로 하트가 채워지고, 다시 누르면 취소 */
 function nameIn(t, u){ const m = (t.members||[]).find(x => x.uid===u); return u===cloudMe() ? '나' : (m && m.name) || ''; }
+const RX = ['❤️','👍','😂','😮','🥹','🔥'];
+function reactHtml(t, p){
+  const me = cloudMe(), rs = p.likes || [];
+  const chips = RX.map(e => { const who = rs.filter(r => r.e===e); if (!who.length) return '';
+    const mine = who.some(r => r.uid===me);
+    return `<button class="rxC${mine?' on':''}" data-rx="${p.id}|${e}" aria-pressed="${mine}" aria-label="${e} ${who.length}">${e}<span>${who.length}</span></button>`; }).join('');
+  const pick = `<div class="rxPick" hidden>${RX.map(e => `<button data-rx="${p.id}|${e}" aria-label="${e} 남기기">${e}</button>`).join('')}</div>`;
+  const people = []; rs.forEach(r => { const n = nameIn(t, r.uid); if (!n) return; let o = people.find(x => x.n===n); if (!o) people.push(o = {n, e:''}); o.e += r.e; });
+  return `<div class="rxRow">${chips}<button class="rxAdd" data-rxo="${p.id}" aria-label="리액션 남기기"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.2 2.1 1.8 3.5 1.8s2.5-.6 3.5-1.8"/><circle cx="9" cy="10" r=".8" fill="currentColor"/><circle cx="15" cy="10" r=".8" fill="currentColor"/></svg><b>+</b></button>${pick}</div>${people.length?`<small class="lgLkW">${people.map(o => `${esc(o.n)} ${o.e}`).join(' · ')}</small>`:''}`;
+}
 let lkBusy = false;
-async function toggleLike(pid){
-  const p = LG.posts.find(x => x.id===pid); if (!p || lkBusy || !cloudMe()) return; lkBusy = true;
-  const me = cloudMe(), on = p.likes.includes(me);
-  p.likes = on ? p.likes.filter(u => u!==me) : p.likes.concat(me); haptic(on ? 'light' : 'confirm');
+async function toggleLike(pid, em){
+  const p = LG.posts.find(x => x.id===pid); if (!p || lkBusy || !cloudMe() || !RX.includes(em)) return; lkBusy = true;
+  const me = cloudMe(), on = p.likes.some(r => r.uid===me && r.e===em), was = p.likes.slice();
+  p.likes = on ? p.likes.filter(r => !(r.uid===me && r.e===em)) : p.likes.concat({uid:me, e:em}); haptic(on ? 'light' : 'confirm');
   const y = $('lgvBody').scrollTop; drawTrip(); $('lgvBody').scrollTop = y;
   try{ const sb = await cloud();
-    const r = on ? await sb.from('likes').delete().eq('post', pid).eq('uid', me) : await sb.from('likes').insert({post:pid, trip:LG.cur.id});
+    const r = on ? await sb.from('reactions').delete().eq('post', pid).eq('uid', me).eq('emoji', em) : await sb.from('reactions').insert({post:pid, trip:LG.cur.id, emoji:em});
     if (r.error && r.error.code!=='23505') throw r.error;
-  }catch(err){ p.likes = on ? p.likes.concat(me) : p.likes.filter(u => u!==me); drawTrip(); $('lgvBody').scrollTop = y; toast('좋아요를 남기지 못했어요'); }
+  }catch(err){ p.likes = was; drawTrip(); $('lgvBody').scrollTop = y; toast('리액션을 남기지 못했어요'); }
   lkBusy = false;
 }
 function meName(){ const b = $('lgMeName'); if (b) b.textContent = nick() || '아직 없음'; }
@@ -542,7 +551,8 @@ function wire(){
   $('lgvBody').addEventListener('click', e => { if (e.target.closest('.lgMeBtn')){ renameMe(); return; }
     const pv = e.target.closest('[data-pv]'); if (pv){ if (Date.now() - lpFired < 700) return; const p = LG.posts.find(x => x.id===pv.dataset.pv); if (p) openPv(p, +pv.dataset.i||0); return; }
     const gm = e.target.closest('[data-gm]'); if (gm){ const p = LG.posts.find(x => x.id===gm.dataset.gm); if (p) openExt(gopen(p.place)); return; }
-    const lk = e.target.closest('[data-lk]'); if (lk){ toggleLike(lk.dataset.lk); return; }
+    const rx = e.target.closest('[data-rx]'); if (rx){ const [pid, em] = rx.dataset.rx.split('|'); const pk = rx.closest('.rxPick'); if (pk) pk.hidden = true; toggleLike(pid, em); return; }
+    const ro = e.target.closest('[data-rxo]'); if (ro){ const pk = ro.parentNode.querySelector('.rxPick'); document.querySelectorAll('.rxPick').forEach(x => { if (x!==pk) x.hidden = true; }); pk.hidden = !pk.hidden; haptic('tick'); return; }
     const ct = e.target.closest('[data-cmt]'); if (ct){ const l = ct.closest('.lgCm').querySelector('.lgCmL'); l.hidden = !l.hidden; if (!l.hidden) l.querySelector('input').focus(); return; }
     const d0 = e.target.closest('[data-del]'); if (d0){ const pp = LG.posts.find(x => x.id===d0.dataset.del); LG.delId = d0.dataset.del; if (pp && pp.mine){ $('lgPmAsk').hidden = false; haptic('light'); return; } }
     const d = d0; if (d){ LG.delId = d.dataset.del; LG.delMode = 'post'; $('lgDelYes').textContent = '지우기'; $('lgDelT').textContent = LG.cur && LG.cur.where==='cloud' ? '이 기록을 지울까요? 같이 쓰는 사람 화면에서도 지워져요.' : '이 기록을 지울까요?'; $('lgDelAsk').hidden = false; haptic('light'); }

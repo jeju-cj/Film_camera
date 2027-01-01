@@ -725,3 +725,12 @@ body:has(.sheet.on) #deck.on:not(.drag){transform:scale(.94) translateY(6px);bor
 .sgL li::before{content:"";position:absolute;left:0;top:.6em;width:5px;height:5px;border-radius:50%;background:#fff}
 .sgL b{display:block;color:#fff;font-weight:600;font-size:14.5px}
 .sgNo{display:block;width:100%;min-height:44px;margin-top:6px;color:var(--mute);font-size:13.5px}
+/* 2.32 좋아요 */
+.lgAct{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.lgLk{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:0;color:var(--mute);font-size:13px;background:none}
+.lgLk svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+.lgLk.on{color:#ff4d5e}
+.lgLk.on svg{fill:#ff4d5e;stroke:#ff4d5e;animation:lkPop .35s cubic-bezier(.3,1.6,.5,1)}
+.lgLk:active svg{transform:scale(.85)}
+.lgLkW{flex-basis:100%;margin-top:-4px;color:var(--mute);font-size:12px}
+@keyframes lkPop{0%{transform:scale(.6)}60%{transform:scale(1.25)}100%{transform:scale(1)}}

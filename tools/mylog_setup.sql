@@ -31,7 +31,7 @@ create table if not exists public.posts (
   loc_level text not null default 'area' check (loc_level in ('exact','area','hide')),
   memo text check (char_length(memo) <= 2000),
   filter text,
-  photos text[] not null default '{}' check (cardinality(photos) <= 10),
+  photos text[] not null default '{}' check (cardinality(photos) <= 20),
   created_at timestamptz not null default now()
 );
 create table if not exists public.comments (
@@ -193,3 +193,24 @@ create policy "studio add" on storage.objects for insert to authenticated
   with check (bucket_id = 'studio' and (storage.foldername(name))[1] = auth.uid()::text);
 create policy "studio delete" on storage.objects for delete to authenticated
   using (bucket_id = 'studio' and (storage.foldername(name))[1] = auth.uid()::text);
+create table if not exists public.likes (
+  post uuid not null references public.posts on delete cascade,
+  trip uuid not null references public.trips on delete cascade,
+  uid uuid not null default auth.uid() references auth.users on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (post, uid)
+);
+create index if not exists likes_trip on public.likes (trip);
+alter table public.likes enable row level security;
+revoke all on public.likes from anon, authenticated;
+grant select, insert, delete on public.likes to authenticated;
+drop policy if exists "likes read" on public.likes;
+drop policy if exists "likes add" on public.likes;
+drop policy if exists "likes remove" on public.likes;
+create policy "likes read" on public.likes for select to authenticated using (public.is_member(trip));
+create policy "likes add" on public.likes for insert to authenticated
+  with check (uid = auth.uid() and public.is_member(trip) and exists (select 1 from public.posts p where p.id = post and p.trip = likes.trip));
+create policy "likes remove" on public.likes for delete to authenticated using (uid = auth.uid());
+do $$ begin
+  begin alter publication supabase_realtime add table public.likes; exception when duplicate_object then null; end;
+end $$;

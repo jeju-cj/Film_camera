@@ -65,21 +65,33 @@ function onRuler(){
 
 /* 미리보기 화면도 고른 값에 가깝게 (웹 카메라가 받아 주는 만큼만) */
 async function previewPro(){
-  try{ const t = X.stream && X.stream.getVideoTracks()[0]; if (!t || !t.getCapabilities) return;
-    const c = t.getCapabilities(), adv = {};
-    if (S.mode==='pro' && (P.et || P.iso) && c.exposureTime && (c.exposureMode||[]).includes('manual')){
-      const want = (P.et || 1/30) * (P.iso || 400), et = Math.min(c.exposureTime.max, Math.max(c.exposureTime.min, (P.et||1/30)*10000));
-      adv.exposureMode = 'manual'; adv.exposureTime = et;
-      if (c.iso) adv.iso = Math.round(Math.min(c.iso.max, Math.max(c.iso.min, want / (et/10000))));
-    } else if (c.exposureMode && c.exposureMode.includes('continuous')){
-      adv.exposureMode = 'continuous';
-      if (c.exposureCompensation) adv.exposureCompensation = Math.max(c.exposureCompensation.min, Math.min(c.exposureCompensation.max, S.mode==='pro' ? P.ev : 0));
-    }
-    if (c.focusMode && (S.mode==='pro' || starOn())){ const inf = starOn() || P.focus==='inf';
-      if (inf && c.focusMode.includes('manual') && c.focusDistance){ adv.focusMode = 'manual'; adv.focusDistance = c.focusDistance.max; }
-      else if (c.focusMode.includes('continuous')) adv.focusMode = 'continuous'; }
-    await t.applyConstraints({advanced:[adv]});
-  }catch(e){}
+  const t = X.stream && X.stream.getVideoTracks()[0]; if (!t || !t.getCapabilities) return;
+  const c = t.getCapabilities(), pro = S.mode==='pro', star = starOn();
+  const apply = async o => { try{ await t.applyConstraints({advanced:[o]}); }catch(e){} };
+  // 노출: 셔터·ISO
+  if (pro && (P.et || P.iso) && c.exposureTime && (c.exposureMode||[]).includes('manual')){
+    const want = (P.et || 1/30) * (P.iso || 400), et = Math.min(c.exposureTime.max, Math.max(c.exposureTime.min, (P.et||1/30)*10000)), o = {exposureMode:'manual', exposureTime:et};
+    if (c.iso) o.iso = Math.round(Math.min(c.iso.max, Math.max(c.iso.min, want / (et/10000))));
+    await apply(o);
+  } else if ((c.exposureMode||[]).includes('continuous')){
+    const o = {exposureMode:'continuous'};
+    if (c.exposureCompensation) o.exposureCompensation = Math.max(c.exposureCompensation.min, Math.min(c.exposureCompensation.max, pro ? P.ev : 0));
+    await apply(o);
+  }
+  // 색온도
+  if (c.whiteBalanceMode){
+    if (pro && P.wb!=='auto' && c.whiteBalanceMode.includes('manual') && c.colorTemperature)
+      await apply({whiteBalanceMode:'manual', colorTemperature:Math.min(c.colorTemperature.max, Math.max(c.colorTemperature.min, +P.wb))});
+    else if (c.whiteBalanceMode.includes('continuous')) await apply({whiteBalanceMode:'continuous'});
+  }
+  // 초점: 무한대 또는 거리(m)
+  if (c.focusMode){
+    const f = star ? 'inf' : pro ? P.focus : 'af';
+    if (f!=='af' && c.focusMode.includes('manual') && c.focusDistance){
+      const d = f==='inf' ? c.focusDistance.max : Math.min(c.focusDistance.max, Math.max(c.focusDistance.min, +f));
+      await apply({focusMode:'manual', focusDistance:d});
+    } else if (c.focusMode.includes('continuous')) await apply({focusMode:'continuous'});
+  }
 }
 
 /* ── 모드 바꾸기 ── */
